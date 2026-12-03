@@ -6,7 +6,6 @@ import (
 	"crypto/rsa"
 	"crypto/sha256"
 	"encoding/json"
-	"fmt"
 	"io"
 	"math/big"
 	"net/http"
@@ -17,10 +16,12 @@ import (
 	ethcrypto "github.com/ethereum/go-ethereum/crypto"
 	"github.com/google/uuid"
 	"github.com/hashicorp/vault/api"
-	apiClient "github.com/smartcontractkit/crec-api-go/client"
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/testcontainers/testcontainers-go"
 	vaultcontainer "github.com/testcontainers/testcontainers-go/modules/vault"
+
+	apiClient "github.com/smartcontractkit/crec-api-go/client"
 
 	"github.com/smartcontractkit/crec-sdk/apierror"
 	"github.com/smartcontractkit/crec-sdk/mocks/server"
@@ -339,8 +340,8 @@ func TestSignOperationWithVaultTransit(t *testing.T) {
 	require.NoError(t, err)
 	t.Cleanup(
 		func() {
-			if err := testcontainers.TerminateContainer(vaultContainer); err != nil {
-				t.Logf("failed to terminate container: %s", err)
+			if termErr := testcontainers.TerminateContainer(vaultContainer); termErr != nil {
+				t.Logf("failed to terminate container: %s", termErr)
 			}
 		},
 	)
@@ -369,7 +370,7 @@ func TestSignOperationWithVaultTransit(t *testing.T) {
 	// Create RSA key for signing
 	keyName := "test-bank-rsa-key"
 	_, err = vaultClient.Logical().Write(
-		fmt.Sprintf("transit/keys/%s", keyName), map[string]interface{}{
+		"transit/keys/"+keyName, map[string]interface{}{
 			"type": "rsa-2048",
 		},
 	)
@@ -477,26 +478,26 @@ func TestClient_CreateUnsignedDraftOperation_Success(t *testing.T) {
 
 	handler := func(w http.ResponseWriter, r *http.Request) {
 		expectedPath := "/channels/" + channelID.String() + "/operations"
-		require.Equal(t, expectedPath, r.URL.Path)
-		require.Equal(t, http.MethodPost, r.Method)
+		assert.Equal(t, expectedPath, r.URL.Path)
+		assert.Equal(t, http.MethodPost, r.Method)
 
 		body, err := io.ReadAll(r.Body)
-		require.NoError(t, err)
+		assert.NoError(t, err)
 
 		var createReq apiClient.CreateOperation
 		err = json.Unmarshal(body, &createReq)
-		require.NoError(t, err)
+		assert.NoError(t, err)
 
-		require.Equal(t, "1337", createReq.ChainSelector)
-		require.Equal(t, "0x1234", createReq.Address)
-		require.Equal(t, "op-123", createReq.WalletOperationId)
-		require.Len(t, createReq.Transactions, 1)
-		require.Nil(t, createReq.Transactions[0].Preview)
-		require.Nil(t, createReq.Signature)
+		assert.Equal(t, "1337", createReq.ChainSelector)
+		assert.Equal(t, "0x1234", createReq.Address)
+		assert.Equal(t, "op-123", createReq.WalletOperationId)
+		assert.Len(t, createReq.Transactions, 1)
+		assert.Nil(t, createReq.Transactions[0].Preview)
+		assert.Nil(t, createReq.Signature)
 
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusCreated)
-		require.NoError(t, json.NewEncoder(w).Encode(apiClient.OperationResponse{OperationId: operationID}))
+		assert.NoError(t, json.NewEncoder(w).Encode(apiClient.OperationResponse{OperationId: operationID}))
 	}
 
 	client, server := setupTestClient(t, handler)
@@ -602,19 +603,19 @@ func TestClient_SendDraftOperation_SuccessWithPreview(t *testing.T) {
 
 	handler := func(w http.ResponseWriter, r *http.Request) {
 		body, err := io.ReadAll(r.Body)
-		require.NoError(t, err)
+		assert.NoError(t, err)
 
 		var createReq apiClient.CreateOperation
 		err = json.Unmarshal(body, &createReq)
-		require.NoError(t, err)
+		assert.NoError(t, err)
 
-		require.Len(t, createReq.Transactions, 1)
-		require.NotNil(t, createReq.Transactions[0].Preview)
-		require.Equal(t, "transfer(address,uint256)", createReq.Transactions[0].Preview.FunctionSignature)
+		assert.Len(t, createReq.Transactions, 1)
+		assert.NotNil(t, createReq.Transactions[0].Preview)
+		assert.Equal(t, "transfer(address,uint256)", createReq.Transactions[0].Preview.FunctionSignature)
 
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusCreated)
-		require.NoError(t, json.NewEncoder(w).Encode(apiClient.OperationResponse{OperationId: operationID}))
+		assert.NoError(t, json.NewEncoder(w).Encode(apiClient.OperationResponse{OperationId: operationID}))
 	}
 
 	client, server := setupTestClient(t, handler)
@@ -707,21 +708,21 @@ func TestClient_SendSignedDraftOperation_Success(t *testing.T) {
 
 	handler := func(w http.ResponseWriter, r *http.Request) {
 		body, err := io.ReadAll(r.Body)
-		require.NoError(t, err)
+		assert.NoError(t, err)
 
 		var patchReq apiClient.PatchOperation
 		err = json.Unmarshal(body, &patchReq)
-		require.NoError(t, err)
+		assert.NoError(t, err)
 
 		finalize, err := patchReq.AsFinalizeOperation()
-		require.NoError(t, err)
-		require.Equal(t, apiClient.FinalizeOperationStatusAccepted, finalize.Status)
-		require.Equal(t, "0x"+common.Bytes2Hex(signature), finalize.Signature)
-		require.Equal(t, "0x"+common.Bytes2Hex(digest), finalize.Digest)
+		assert.NoError(t, err)
+		assert.Equal(t, apiClient.FinalizeOperationStatusAccepted, finalize.Status)
+		assert.Equal(t, "0x"+common.Bytes2Hex(signature), finalize.Signature)
+		assert.Equal(t, "0x"+common.Bytes2Hex(digest), finalize.Digest)
 
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusOK)
-		require.NoError(t, json.NewEncoder(w).Encode(apiClient.Operation{}))
+		assert.NoError(t, json.NewEncoder(w).Encode(apiClient.Operation{}))
 	}
 
 	client, server := setupTestClient(t, handler)
@@ -743,7 +744,7 @@ func TestClient_SendSignedDraftOperation_ConflictWithCode(t *testing.T) {
 	handler := func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusConflict)
-		require.NoError(t, json.NewEncoder(w).Encode(map[string]string{
+		assert.NoError(t, json.NewEncoder(w).Encode(map[string]string{
 			"type":    "CONFLICT",
 			"code":    "OPERATION_DEADLINE_ELAPSED",
 			"message": "operation deadline has elapsed",
@@ -772,7 +773,7 @@ func TestClient_SendSignedDraftOperation_ArchivedChannel(t *testing.T) {
 	handler := func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusBadRequest)
-		require.NoError(t, json.NewEncoder(w).Encode(apiClient.ApplicationError{
+		assert.NoError(t, json.NewEncoder(w).Encode(apiClient.ApplicationError{
 			Type:    apiClient.VALIDATIONERROR,
 			Code:    &archivedCode,
 			Message: "cannot use an archived channel",
@@ -800,7 +801,7 @@ func TestClient_ExecuteDraftOperation_SignsProvidedDigest(t *testing.T) {
 	handler := func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusOK)
-		require.NoError(t, json.NewEncoder(w).Encode(apiClient.Operation{}))
+		assert.NoError(t, json.NewEncoder(w).Encode(apiClient.Operation{}))
 	}
 
 	client, server := setupTestClient(t, handler)

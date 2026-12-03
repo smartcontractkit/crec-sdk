@@ -9,9 +9,10 @@ import (
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/kms"
 	"github.com/ethereum/go-ethereum/crypto"
-	"github.com/smartcontractkit/crec-sdk/transact/signer/kms/mocks"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/smartcontractkit/crec-sdk/transact/signer/kms/mocks"
 )
 
 const testKeyID = "test-key-id"
@@ -109,7 +110,7 @@ func TestNewSigner(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			signer, err := NewSigner(t.Context(), tt.keyID)
 			if tt.wantErr {
-				assert.Error(t, err)
+				require.Error(t, err)
 				assert.Nil(t, signer)
 			} else {
 				// Note: This will fail without valid AWS credentials, but tests the constructor logic
@@ -141,7 +142,7 @@ func TestNewSignerWithConfig_EmptyKeyID(t *testing.T) {
 	}
 
 	signer, err := NewSignerWithConfig(cfg, "")
-	assert.Error(t, err)
+	require.Error(t, err)
 	assert.Nil(t, signer)
 	assert.ErrorIs(t, err, ErrKeyIDRequired)
 }
@@ -172,7 +173,7 @@ func TestAdjustSignatureLength(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			result := adjustSignatureLength(tt.input)
-			assert.Equal(t, 32, len(result))
+			assert.Len(t, result, 32)
 			assert.Equal(t, tt.expected, result)
 		})
 	}
@@ -193,7 +194,7 @@ func TestNewSignerWithClient_EmptyKeyID(t *testing.T) {
 	mockClient := mocks.NewKMSClient(t)
 
 	signer, err := NewSignerWithClient(mockClient, "")
-	assert.Error(t, err)
+	require.Error(t, err)
 	assert.Nil(t, signer)
 	assert.ErrorIs(t, err, ErrKeyIDRequired)
 }
@@ -247,7 +248,7 @@ func TestSigner_Sign_GetPublicKeyError(t *testing.T) {
 	require.NoError(t, err)
 
 	signature, err := signer.Sign(t.Context(), hash)
-	assert.Error(t, err)
+	require.Error(t, err)
 	assert.Nil(t, signature)
 }
 
@@ -264,7 +265,7 @@ func TestSigner_Sign_SignError(t *testing.T) {
 	require.NoError(t, err)
 
 	signature, err := signer.Sign(t.Context(), hash)
-	assert.Error(t, err)
+	require.Error(t, err)
 	assert.Nil(t, signature)
 }
 
@@ -280,7 +281,7 @@ func TestSigner_Sign_InvalidDERSignature(t *testing.T) {
 	require.NoError(t, err)
 
 	signature, err := signer.Sign(t.Context(), hash)
-	assert.Error(t, err)
+	require.Error(t, err)
 	assert.Nil(t, signature)
 }
 
@@ -294,7 +295,7 @@ func TestSigner_Sign_InvalidPublicKey(t *testing.T) {
 	require.NoError(t, err)
 
 	signature, err := signer.Sign(t.Context(), hash)
-	assert.Error(t, err)
+	require.Error(t, err)
 	assert.Nil(t, signature)
 }
 
@@ -305,7 +306,7 @@ func TestGetPubKeyCtx_Success(t *testing.T) {
 	mockGetPublicKeySuccess(t, mockClient, testKeyID, pubKeyDER)
 
 	pubKey, err := GetPubKeyCtx(t.Context(), mockClient, testKeyID)
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	assert.NotNil(t, pubKey)
 	assert.IsType(t, &ecdsa.PublicKey{}, pubKey)
 }
@@ -315,7 +316,7 @@ func TestGetPubKeyCtx_GetPublicKeyError(t *testing.T) {
 	mockGetPublicKeyError(t, mockClient, testKeyID)
 
 	pubKey, err := GetPubKeyCtx(t.Context(), mockClient, testKeyID)
-	assert.Error(t, err)
+	require.Error(t, err)
 	assert.Nil(t, pubKey)
 }
 
@@ -331,7 +332,7 @@ func TestGetSignatureFromKms_Success(t *testing.T) {
 	hash := make([]byte, 32)
 	mockSignSuccess(t, mockClient, testKeyID, hash, derSig)
 	rBytes, sBytes, err := getSignatureFromKms(t.Context(), mockClient, testKeyID, hash)
-	assert.NoError(t, err)
+	require.NoError(t, err)
 	assert.Equal(t, r, rBytes)
 	assert.Equal(t, s, sBytes)
 }
@@ -342,7 +343,7 @@ func TestGetSignatureFromKms_SignError(t *testing.T) {
 	mockSignError(t, mockClient, testKeyID, hash)
 
 	rBytes, sBytes, err := getSignatureFromKms(t.Context(), mockClient, testKeyID, hash)
-	assert.Error(t, err)
+	require.Error(t, err)
 	assert.Nil(t, rBytes)
 	assert.Nil(t, sBytes)
 }
@@ -372,7 +373,7 @@ func TestGetSignatureFromKms_InvalidRS(t *testing.T) {
 			mockSignSuccess(t, mockClient, testKeyID, hash, sigAsn1)
 
 			rBytes, sBytes, err := getSignatureFromKms(t.Context(), mockClient, testKeyID, hash)
-			assert.Error(t, err)
+			require.Error(t, err)
 			assert.Nil(t, rBytes)
 			assert.Nil(t, sBytes)
 			assert.ErrorIs(t, err, ErrKMSSignatureRSOutOfRange)
@@ -394,7 +395,7 @@ func TestGetSignatureFromKms_TrailingGarbage(t *testing.T) {
 	mockSignSuccess(t, mockClient, testKeyID, hash, sigAsn1)
 
 	rBytes, sBytes, err := getSignatureFromKms(t.Context(), mockClient, testKeyID, hash)
-	assert.Error(t, err)
+	require.Error(t, err)
 	assert.Nil(t, rBytes)
 	assert.Nil(t, sBytes)
 	assert.ErrorIs(t, err, ErrASN1SignatureTrailingBytes)

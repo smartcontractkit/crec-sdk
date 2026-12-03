@@ -16,8 +16,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hashicorp/vault/api"
 	ethcrypto "github.com/ethereum/go-ethereum/crypto"
+	"github.com/hashicorp/vault/api"
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/testcontainers/testcontainers-go"
 	"github.com/testcontainers/testcontainers-go/modules/vault"
@@ -35,8 +36,8 @@ func TestSigner_Sign_Integration(t *testing.T) {
 	require.NoError(t, err)
 	t.Cleanup(
 		func() {
-			if err := testcontainers.TerminateContainer(vaultContainer); err != nil {
-				t.Logf("failed to terminate container: %s", err)
+			if termErr := testcontainers.TerminateContainer(vaultContainer); termErr != nil {
+				t.Logf("failed to terminate container: %s", termErr)
 			}
 		},
 	)
@@ -65,7 +66,7 @@ func TestSigner_Sign_Integration(t *testing.T) {
 	// Create RSA key for signing
 	keyName := "test-rsa-key"
 	_, err = client.Logical().Write(
-		fmt.Sprintf("transit/keys/%s", keyName), map[string]interface{}{
+		"transit/keys/"+keyName, map[string]interface{}{
 			"type": "rsa-2048",
 		},
 	)
@@ -136,8 +137,8 @@ func TestSigner_Sign_WithECDSA(t *testing.T) {
 	require.NoError(t, err)
 	t.Cleanup(
 		func() {
-			if err := testcontainers.TerminateContainer(vaultContainer); err != nil {
-				t.Logf("failed to terminate container: %s", err)
+			if termErr := testcontainers.TerminateContainer(vaultContainer); termErr != nil {
+				t.Logf("failed to terminate container: %s", termErr)
 			}
 		},
 	)
@@ -166,7 +167,7 @@ func TestSigner_Sign_WithECDSA(t *testing.T) {
 	// Create ECDSA key for signing (more similar to Ethereum usage, but still not secp256k1)
 	keyName := "test-ecdsa-key"
 	_, err = client.Logical().Write(
-		fmt.Sprintf("transit/keys/%s", keyName), map[string]interface{}{
+		"transit/keys/"+keyName, map[string]interface{}{
 			"type": "ecdsa-p256",
 		},
 	)
@@ -223,8 +224,8 @@ func TestSigner_Public(t *testing.T) {
 	require.NoError(t, err)
 	t.Cleanup(
 		func() {
-			if err := testcontainers.TerminateContainer(vaultContainer); err != nil {
-				t.Logf("failed to terminate container: %s", err)
+			if termErr := testcontainers.TerminateContainer(vaultContainer); termErr != nil {
+				t.Logf("failed to terminate container: %s", termErr)
 			}
 		},
 	)
@@ -253,7 +254,7 @@ func TestSigner_Public(t *testing.T) {
 	// Test with RSA key
 	rsaKeyName := "test-rsa-public-key"
 	_, err = client.Logical().Write(
-		fmt.Sprintf("transit/keys/%s", rsaKeyName), map[string]interface{}{
+		"transit/keys/"+rsaKeyName, map[string]interface{}{
 			"type": "rsa-2048",
 		},
 	)
@@ -277,7 +278,7 @@ func TestSigner_Public(t *testing.T) {
 	// Test with ECDSA key
 	ecdsaKeyName := "test-ecdsa-public-key"
 	_, err = client.Logical().Write(
-		fmt.Sprintf("transit/keys/%s", ecdsaKeyName), map[string]interface{}{
+		"transit/keys/"+ecdsaKeyName, map[string]interface{}{
 			"type": "ecdsa-p256",
 		},
 	)
@@ -333,8 +334,8 @@ func TestSigner_CreateKey(t *testing.T) {
 	require.NoError(t, err)
 	t.Cleanup(
 		func() {
-			if err := testcontainers.TerminateContainer(vaultContainer); err != nil {
-				t.Logf("failed to terminate container: %s", err)
+			if termErr := testcontainers.TerminateContainer(vaultContainer); termErr != nil {
+				t.Logf("failed to terminate container: %s", termErr)
 			}
 		},
 	)
@@ -432,8 +433,8 @@ func TestSigner_GetRSAModulus(t *testing.T) {
 	require.NoError(t, err)
 	t.Cleanup(
 		func() {
-			if err := testcontainers.TerminateContainer(vaultContainer); err != nil {
-				t.Logf("failed to terminate container: %s", err)
+			if termErr := testcontainers.TerminateContainer(vaultContainer); termErr != nil {
+				t.Logf("failed to terminate container: %s", termErr)
 			}
 		},
 	)
@@ -462,7 +463,7 @@ func TestSigner_GetRSAModulus(t *testing.T) {
 	// Create RSA key manually
 	rsaKeyName := "test-modulus-rsa-key"
 	_, err = client.Logical().Write(
-		fmt.Sprintf("transit/keys/%s", rsaKeyName), map[string]interface{}{
+		"transit/keys/"+rsaKeyName, map[string]interface{}{
 			"type": "rsa-2048",
 		},
 	)
@@ -495,7 +496,7 @@ func TestSigner_GetRSAModulus(t *testing.T) {
 	// Test with ECDSA key (should fail)
 	ecdsaKeyName := "test-modulus-ecdsa-key"
 	_, err = client.Logical().Write(
-		fmt.Sprintf("transit/keys/%s", ecdsaKeyName), map[string]interface{}{
+		"transit/keys/"+ecdsaKeyName, map[string]interface{}{
 			"type": "ecdsa-p256",
 		},
 	)
@@ -516,8 +517,8 @@ func TestSigner_GetRSAPublicExponent(t *testing.T) {
 	vaultContainer, err := vault.Run(ctx, "hashicorp/vault:1.13.3", vault.WithToken("myroot"))
 	require.NoError(t, err)
 	t.Cleanup(func() {
-		if err := testcontainers.TerminateContainer(vaultContainer); err != nil {
-			t.Logf("failed to terminate container: %s", err)
+		if termErr := testcontainers.TerminateContainer(vaultContainer); termErr != nil {
+			t.Logf("failed to terminate container: %s", termErr)
 		}
 	})
 
@@ -534,7 +535,7 @@ func TestSigner_GetRSAPublicExponent(t *testing.T) {
 	require.NoError(t, err)
 
 	rsaKeyName := "test-exponent-rsa-key"
-	_, err = client.Logical().Write(fmt.Sprintf("transit/keys/%s", rsaKeyName), map[string]interface{}{"type": "rsa-2048"})
+	_, err = client.Logical().Write("transit/keys/"+rsaKeyName, map[string]interface{}{"type": "rsa-2048"})
 	require.NoError(t, err)
 
 	rsaSigner, err := NewSigner(vaultURL, "myroot", "transit", rsaKeyName)
@@ -558,7 +559,7 @@ func TestSigner_GetRSAPublicExponent(t *testing.T) {
 
 	// Should fail for an ECDSA key.
 	ecdsaKeyName := "test-exponent-ecdsa-key"
-	_, err = client.Logical().Write(fmt.Sprintf("transit/keys/%s", ecdsaKeyName), map[string]interface{}{"type": "ecdsa-p256"})
+	_, err = client.Logical().Write("transit/keys/"+ecdsaKeyName, map[string]interface{}{"type": "ecdsa-p256"})
 	require.NoError(t, err)
 
 	ecdsaSigner, err := NewSigner(vaultURL, "myroot", "transit", ecdsaKeyName)
@@ -575,8 +576,8 @@ func TestSigner_RSAPublicKey(t *testing.T) {
 	vaultContainer, err := vault.Run(ctx, "hashicorp/vault:1.13.3", vault.WithToken("myroot"))
 	require.NoError(t, err)
 	t.Cleanup(func() {
-		if err := testcontainers.TerminateContainer(vaultContainer); err != nil {
-			t.Logf("failed to terminate container: %s", err)
+		if termErr := testcontainers.TerminateContainer(vaultContainer); termErr != nil {
+			t.Logf("failed to terminate container: %s", termErr)
 		}
 	})
 
@@ -593,7 +594,7 @@ func TestSigner_RSAPublicKey(t *testing.T) {
 	require.NoError(t, err)
 
 	rsaKeyName := "test-rsapublickey-rsa-key"
-	_, err = client.Logical().Write(fmt.Sprintf("transit/keys/%s", rsaKeyName), map[string]interface{}{"type": "rsa-2048"})
+	_, err = client.Logical().Write("transit/keys/"+rsaKeyName, map[string]interface{}{"type": "rsa-2048"})
 	require.NoError(t, err)
 
 	rsaSigner, err := NewSigner(vaultURL, "myroot", "transit", rsaKeyName)
@@ -626,8 +627,8 @@ func TestCreateKeyInVault(t *testing.T) {
 	require.NoError(t, err)
 	t.Cleanup(
 		func() {
-			if err := testcontainers.TerminateContainer(vaultContainer); err != nil {
-				t.Logf("failed to terminate container: %s", err)
+			if termErr := testcontainers.TerminateContainer(vaultContainer); termErr != nil {
+				t.Logf("failed to terminate container: %s", termErr)
 			}
 		},
 	)
@@ -663,7 +664,7 @@ func TestCreateKeyInVault(t *testing.T) {
 	require.NotEmpty(t, result.Modulus)
 
 	// Verify the key was actually created in Vault
-	resp, err := client.Logical().Read(fmt.Sprintf("transit/keys/%s", keyName))
+	resp, err := client.Logical().Read("transit/keys/" + keyName)
 	require.NoError(t, err)
 	require.NotNil(t, resp)
 	require.Equal(t, "rsa-2048", resp.Data["type"])
@@ -683,8 +684,8 @@ func TestSigner_CreateKey_ErrorCases(t *testing.T) {
 	require.NoError(t, err)
 	t.Cleanup(
 		func() {
-			if err := testcontainers.TerminateContainer(vaultContainer); err != nil {
-				t.Logf("failed to terminate container: %s", err)
+			if termErr := testcontainers.TerminateContainer(vaultContainer); termErr != nil {
+				t.Logf("failed to terminate container: %s", termErr)
 			}
 		},
 	)
@@ -747,8 +748,8 @@ func TestSigner_InvalidKey(t *testing.T) {
 	require.NoError(t, err)
 	t.Cleanup(
 		func() {
-			if err := testcontainers.TerminateContainer(vaultContainer); err != nil {
-				t.Logf("failed to terminate container: %s", err)
+			if termErr := testcontainers.TerminateContainer(vaultContainer); termErr != nil {
+				t.Logf("failed to terminate container: %s", termErr)
 			}
 		},
 	)
@@ -806,8 +807,8 @@ func TestSigner_InvalidToken(t *testing.T) {
 	require.NoError(t, err)
 	t.Cleanup(
 		func() {
-			if err := testcontainers.TerminateContainer(vaultContainer); err != nil {
-				t.Logf("failed to terminate container: %s", err)
+			if termErr := testcontainers.TerminateContainer(vaultContainer); termErr != nil {
+				t.Logf("failed to terminate container: %s", termErr)
 			}
 		},
 	)
@@ -861,7 +862,7 @@ func TestSigner_Public_TrailingGarbage(t *testing.T) {
 			},
 		}
 
-		require.NoError(t, json.NewEncoder(w).Encode(response))
+		assert.NoError(t, json.NewEncoder(w).Encode(response))
 	}))
 	defer server.Close()
 
@@ -879,8 +880,8 @@ func TestSigner_Sign_PSSOverride(t *testing.T) {
 	vaultContainer, err := vault.Run(ctx, "hashicorp/vault:1.13.3", vault.WithToken("myroot"))
 	require.NoError(t, err)
 	t.Cleanup(func() {
-		if err := testcontainers.TerminateContainer(vaultContainer); err != nil {
-			t.Logf("failed to terminate container: %s", err)
+		if termErr := testcontainers.TerminateContainer(vaultContainer); termErr != nil {
+			t.Logf("failed to terminate container: %s", termErr)
 		}
 	})
 
@@ -898,7 +899,7 @@ func TestSigner_Sign_PSSOverride(t *testing.T) {
 
 	keyName := "test-pss-override-key"
 	_, err = client.Logical().Write(
-		fmt.Sprintf("transit/keys/%s", keyName), map[string]interface{}{"type": "rsa-2048"},
+		"transit/keys/"+keyName, map[string]interface{}{"type": "rsa-2048"},
 	)
 	require.NoError(t, err)
 
@@ -934,8 +935,8 @@ func TestSigner_Sign_WithKeccak256Input(t *testing.T) {
 	vaultContainer, err := vault.Run(ctx, "hashicorp/vault:1.13.3", vault.WithToken("myroot"))
 	require.NoError(t, err)
 	t.Cleanup(func() {
-		if err := testcontainers.TerminateContainer(vaultContainer); err != nil {
-			t.Logf("failed to terminate container: %s", err)
+		if termErr := testcontainers.TerminateContainer(vaultContainer); termErr != nil {
+			t.Logf("failed to terminate container: %s", termErr)
 		}
 	})
 
@@ -953,7 +954,7 @@ func TestSigner_Sign_WithKeccak256Input(t *testing.T) {
 
 	keyName := "test-keccak-input-key"
 	_, err = client.Logical().Write(
-		fmt.Sprintf("transit/keys/%s", keyName), map[string]interface{}{"type": "rsa-2048"},
+		"transit/keys/"+keyName, map[string]interface{}{"type": "rsa-2048"},
 	)
 	require.NoError(t, err)
 

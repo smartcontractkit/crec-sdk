@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"math"
 	"math/big"
@@ -145,32 +146,32 @@ func humanReadableFunctionToABIJSON(fragment string) (string, error) {
 
 	open := strings.Index(fragment, "(")
 	if open <= 0 {
-		return "", fmt.Errorf("missing function name or inputs")
+		return "", errors.New("missing function name or inputs")
 	}
-	close := strings.Index(fragment[open:], ")")
-	if close < 0 {
-		return "", fmt.Errorf("missing closing parenthesis")
+	closeIdx := strings.Index(fragment[open:], ")")
+	if closeIdx < 0 {
+		return "", errors.New("missing closing parenthesis")
 	}
-	close += open
+	closeIdx += open
 
 	name := strings.TrimSpace(fragment[:open])
 	if name == "" {
-		return "", fmt.Errorf("missing function name")
+		return "", errors.New("missing function name")
 	}
 
-	inputs, err := humanReadableABIArguments(fragment[open+1 : close])
+	inputs, err := humanReadableABIArguments(fragment[open+1 : closeIdx])
 	if err != nil {
 		return "", err
 	}
 
 	outputs := []map[string]string{}
-	rest := strings.TrimSpace(fragment[close+1:])
+	rest := strings.TrimSpace(fragment[closeIdx+1:])
 	if returnsIndex := strings.Index(rest, "returns"); returnsIndex >= 0 {
 		returnsPart := strings.TrimSpace(rest[returnsIndex+len("returns"):])
 		returnOpen := strings.Index(returnsPart, "(")
 		returnClose := strings.LastIndex(returnsPart, ")")
 		if returnOpen < 0 || returnClose <= returnOpen {
-			return "", fmt.Errorf("invalid returns clause")
+			return "", errors.New("invalid returns clause")
 		}
 		outputs, err = humanReadableABIArguments(returnsPart[returnOpen+1 : returnClose])
 		if err != nil {
@@ -203,11 +204,11 @@ func humanReadableABIArguments(list string) ([]map[string]string, error) {
 	for i, part := range parts {
 		part = strings.TrimSpace(part)
 		if part == "" {
-			return nil, fmt.Errorf("empty argument")
+			return nil, errors.New("empty argument")
 		}
 		fields := strings.Fields(part)
 		if len(fields) == 0 {
-			return nil, fmt.Errorf("empty argument")
+			return nil, errors.New("empty argument")
 		}
 
 		argType := fields[0]
@@ -305,7 +306,7 @@ func integerToBigInt(value any, unsigned bool, bitSize int) (*big.Int, error) {
 	switch v := value.(type) {
 	case *big.Int:
 		if v == nil {
-			return nil, fmt.Errorf("nil *big.Int")
+			return nil, errors.New("nil *big.Int")
 		}
 		n = new(big.Int).Set(v)
 	case big.Int:
@@ -344,10 +345,10 @@ func integerToBigInt(value any, unsigned bool, bitSize int) (*big.Int, error) {
 		n = new(big.Int).SetUint64(v)
 	case float64:
 		if math.Trunc(v) != v {
-			return nil, fmt.Errorf("float64 value is not an integer")
+			return nil, errors.New("float64 value is not an integer")
 		}
 		if v > 9007199254740991 || v < -9007199254740991 {
-			return nil, fmt.Errorf("float64 value may have lost integer precision")
+			return nil, errors.New("float64 value may have lost integer precision")
 		}
 		n = big.NewInt(int64(v))
 	default:
@@ -355,20 +356,20 @@ func integerToBigInt(value any, unsigned bool, bitSize int) (*big.Int, error) {
 	}
 
 	if unsigned && n.Sign() < 0 {
-		return nil, fmt.Errorf("negative value for unsigned integer")
+		return nil, errors.New("negative value for unsigned integer")
 	}
 
 	if bitSize > 0 {
 		if unsigned {
-			max := new(big.Int).Lsh(big.NewInt(1), uint(bitSize))
-			if n.Sign() < 0 || n.Cmp(max) >= 0 {
+			maxVal := new(big.Int).Lsh(big.NewInt(1), uint(bitSize))
+			if n.Sign() < 0 || n.Cmp(maxVal) >= 0 {
 				return nil, fmt.Errorf("value exceeds uint%d", bitSize)
 			}
 		} else {
-			max := new(big.Int).Lsh(big.NewInt(1), uint(bitSize-1))
-			min := new(big.Int).Neg(max)
-			max.Sub(max, big.NewInt(1))
-			if n.Cmp(min) < 0 || n.Cmp(max) > 0 {
+			maxVal := new(big.Int).Lsh(big.NewInt(1), uint(bitSize-1))
+			minVal := new(big.Int).Neg(maxVal)
+			maxVal.Sub(maxVal, big.NewInt(1))
+			if n.Cmp(minVal) < 0 || n.Cmp(maxVal) > 0 {
 				return nil, fmt.Errorf("value exceeds int%d", bitSize)
 			}
 		}

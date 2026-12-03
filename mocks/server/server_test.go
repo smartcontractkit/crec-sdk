@@ -15,7 +15,11 @@ func TestMockServer_Health_Events_Listeners_Wallets(t *testing.T) {
 	defer s.Close()
 
 	// Health via raw HTTP
-	resp, err := http.Get(s.TestServer.URL + "/health-check")
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, s.TestServer.URL+"/health-check", nil)
+	if err != nil {
+		t.Fatalf("build health-check request: %v", err)
+	}
+	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		t.Fatalf("health-check request: %v", err)
 	}

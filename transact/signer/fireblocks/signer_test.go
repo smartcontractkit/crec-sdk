@@ -6,7 +6,6 @@ import (
 	"crypto/rsa"
 	"encoding/hex"
 	"encoding/json"
-	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -15,10 +14,11 @@ import (
 	"time"
 
 	"github.com/ethereum/go-ethereum/crypto"
-	"github.com/smartcontractkit/crec-sdk/transact/signer"
-	"github.com/smartcontractkit/crec-sdk/transact/signer/fireblocks"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/smartcontractkit/crec-sdk/transact/signer"
+	"github.com/smartcontractkit/crec-sdk/transact/signer/fireblocks"
 )
 
 const testAPIKey = "test-api-key"
@@ -116,7 +116,7 @@ func TestSigner_NewSigner(t *testing.T) {
 				require.Error(t, err)
 				require.Nil(t, signer)
 				if tt.errIs != nil {
-					assert.ErrorIs(t, err, tt.errIs)
+					require.ErrorIs(t, err, tt.errIs)
 				}
 			} else {
 				require.NoError(t, err)
@@ -262,7 +262,7 @@ func TestSigner_NewSignerFromEnv(t *testing.T) {
 				require.Error(t, err)
 				require.Nil(t, signer)
 				if tt.errIs != nil {
-					assert.ErrorIs(t, err, tt.errIs)
+					require.ErrorIs(t, err, tt.errIs)
 				}
 			} else {
 				require.NoError(t, err)
@@ -340,7 +340,7 @@ func TestSigner_Sign(t *testing.T) {
 				return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 					w.WriteHeader(http.StatusInternalServerError)
 					_, err := w.Write([]byte(strings.Repeat("A", 5000)))
-					require.NoError(t, err)
+					assert.NoError(t, err)
 				}))
 			},
 			wantErr: true,
@@ -370,7 +370,7 @@ func TestSigner_Sign(t *testing.T) {
 				require.Error(t, err)
 				require.Nil(t, signature)
 				if tt.errIs != nil {
-					assert.ErrorIs(t, err, tt.errIs)
+					require.ErrorIs(t, err, tt.errIs)
 				}
 			} else {
 				require.NoError(t, err)
@@ -389,7 +389,7 @@ func TestSigner_Sign_Timeout(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == "POST" && r.URL.Path == "/v1/transactions" {
 			opCreated = true
-			require.NoError(t, json.NewEncoder(w).Encode(map[string]string{
+			assert.NoError(t, json.NewEncoder(w).Encode(map[string]string{
 				"id":     "op-123",
 				"status": "SUBMITTED",
 			}))
@@ -398,7 +398,7 @@ func TestSigner_Sign_Timeout(t *testing.T) {
 
 		if r.Method == "GET" && r.URL.Path == "/v1/transactions/op-123" {
 			// Always return pending status
-			require.NoError(t, json.NewEncoder(w).Encode(map[string]any{
+			assert.NoError(t, json.NewEncoder(w).Encode(map[string]any{
 				"id":     "op-123",
 				"status": "PENDING_SIGNATURE",
 			}))
@@ -423,7 +423,7 @@ func TestSigner_Sign_Timeout(t *testing.T) {
 	signature, err := signer.Sign(ctx, hash)
 	require.Error(t, err)
 	require.Nil(t, signature)
-	assert.True(t, errors.Is(err, context.DeadlineExceeded), "expected deadline exceeded in error chain, got: %v", err)
+	require.ErrorIs(t, err, context.DeadlineExceeded, "expected deadline exceeded in error chain, got: %v", err)
 	assert.True(t, opCreated)
 }
 
@@ -432,7 +432,7 @@ func TestSigner_Sign_ContextCancellation(t *testing.T) {
 
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == "POST" && r.URL.Path == "/v1/transactions" {
-			require.NoError(t, json.NewEncoder(w).Encode(map[string]string{
+			assert.NoError(t, json.NewEncoder(w).Encode(map[string]string{
 				"id":     "op-123",
 				"status": "SUBMITTED",
 			}))
@@ -442,7 +442,7 @@ func TestSigner_Sign_ContextCancellation(t *testing.T) {
 		if r.Method == "GET" && r.URL.Path == "/v1/transactions/op-123" {
 			// Simulate slow response
 			time.Sleep(500 * time.Millisecond)
-			require.NoError(t, json.NewEncoder(w).Encode(map[string]any{
+			assert.NoError(t, json.NewEncoder(w).Encode(map[string]any{
 				"id":     "op-123",
 				"status": "PENDING_SIGNATURE",
 			}))
@@ -484,7 +484,7 @@ func TestSigner_GetVaultAccountAddress(t *testing.T) {
 		{
 			name: "successful get address",
 			serverResponse: func(w http.ResponseWriter, r *http.Request) {
-				require.NoError(t, json.NewEncoder(w).Encode(map[string]string{
+				assert.NoError(t, json.NewEncoder(w).Encode(map[string]string{
 					"address": "0x742d35Cc6634C0532925a3b8D100d3F01F14bFE4",
 				}))
 			},
@@ -496,7 +496,7 @@ func TestSigner_GetVaultAccountAddress(t *testing.T) {
 			serverResponse: func(w http.ResponseWriter, r *http.Request) {
 				w.WriteHeader(http.StatusInternalServerError)
 				_, err := w.Write([]byte(`{"error": "internal error"}`))
-				require.NoError(t, err)
+				assert.NoError(t, err)
 			},
 			wantErr: true,
 			errIs:   fireblocks.ErrGetVaultAccountNonOK,
@@ -506,7 +506,7 @@ func TestSigner_GetVaultAccountAddress(t *testing.T) {
 			serverResponse: func(w http.ResponseWriter, r *http.Request) {
 				w.WriteHeader(http.StatusNotFound)
 				_, err := w.Write([]byte(`{"error": "vault account not found"}`))
-				require.NoError(t, err)
+				assert.NoError(t, err)
 			},
 			wantErr: true,
 			errIs:   fireblocks.ErrGetVaultAccountNonOK,
@@ -531,7 +531,7 @@ func TestSigner_GetVaultAccountAddress(t *testing.T) {
 				require.Error(t, err)
 				require.Empty(t, address)
 				if tt.errIs != nil {
-					assert.ErrorIs(t, err, tt.errIs)
+					require.ErrorIs(t, err, tt.errIs)
 				}
 			} else {
 				require.NoError(t, err)
@@ -656,7 +656,7 @@ func TestSigner_SignTypedData(t *testing.T) {
 				require.Error(t, err)
 				require.Nil(t, signature)
 				if tt.errIs != nil {
-					assert.ErrorIs(t, err, tt.errIs)
+					require.ErrorIs(t, err, tt.errIs)
 				}
 			} else {
 				require.NoError(t, err)
@@ -726,7 +726,7 @@ func createMockFireblocksServer(t *testing.T, signingKey *ecdsa.PrivateKey, pubK
 	return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == "POST" && r.URL.Path == "/v1/transactions" {
 			var payload map[string]any
-			require.NoError(t, json.NewDecoder(r.Body).Decode(&payload))
+			assert.NoError(t, json.NewDecoder(r.Body).Decode(&payload))
 
 			// Extract the hash from the request
 			if extra, ok := payload["extraParameters"].(map[string]any); ok {
@@ -742,7 +742,7 @@ func createMockFireblocksServer(t *testing.T, signingKey *ecdsa.PrivateKey, pubK
 			}
 
 			w.WriteHeader(http.StatusCreated)
-			require.NoError(t, json.NewEncoder(w).Encode(map[string]string{
+			assert.NoError(t, json.NewEncoder(w).Encode(map[string]string{
 				"id":     "op-mock-123",
 				"status": "SUBMITTED",
 			}))
@@ -753,7 +753,7 @@ func createMockFireblocksServer(t *testing.T, signingKey *ecdsa.PrivateKey, pubK
 			operationPolls++
 
 			if operationPolls < 2 {
-				require.NoError(t, json.NewEncoder(w).Encode(map[string]any{
+				assert.NoError(t, json.NewEncoder(w).Encode(map[string]any{
 					"id":     "op-mock-123",
 					"status": "PENDING_SIGNATURE",
 				}))
@@ -761,7 +761,7 @@ func createMockFireblocksServer(t *testing.T, signingKey *ecdsa.PrivateKey, pubK
 			}
 
 			if finalStatus != fireblocks.StatusCompleted {
-				require.NoError(t, json.NewEncoder(w).Encode(map[string]any{
+				assert.NoError(t, json.NewEncoder(w).Encode(map[string]any{
 					"id":     "op-mock-123",
 					"status": string(finalStatus),
 				}))
@@ -780,7 +780,7 @@ func createMockFireblocksServer(t *testing.T, signingKey *ecdsa.PrivateKey, pubK
 			rVal := hex.EncodeToString(sigBytes[:32])
 			sVal := hex.EncodeToString(sigBytes[32:64])
 
-			require.NoError(t, json.NewEncoder(w).Encode(map[string]any{
+			assert.NoError(t, json.NewEncoder(w).Encode(map[string]any{
 				"id":     "op-mock-123",
 				"status": "COMPLETED",
 				"signedMessages": []map[string]any{
@@ -813,13 +813,13 @@ func createMockTypedMessageServer(t *testing.T, signingKey *ecdsa.PrivateKey, pu
 	return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == "POST" && r.URL.Path == "/v1/transactions" {
 			var payload map[string]any
-			require.NoError(t, json.NewDecoder(r.Body).Decode(&payload))
+			assert.NoError(t, json.NewDecoder(r.Body).Decode(&payload))
 
 			// Verify this is a TYPED_MESSAGE operation
 			operation, _ := payload["operation"].(string)
 			if operation != "TYPED_MESSAGE" {
 				w.WriteHeader(http.StatusBadRequest)
-				require.NoError(t, json.NewEncoder(w).Encode(map[string]string{"error": "expected TYPED_MESSAGE operation"}))
+				assert.NoError(t, json.NewEncoder(w).Encode(map[string]string{"error": "expected TYPED_MESSAGE operation"}))
 				return
 			}
 
@@ -831,7 +831,7 @@ func createMockTypedMessageServer(t *testing.T, signingKey *ecdsa.PrivateKey, pu
 			}
 
 			w.WriteHeader(http.StatusCreated)
-			require.NoError(t, json.NewEncoder(w).Encode(map[string]string{
+			assert.NoError(t, json.NewEncoder(w).Encode(map[string]string{
 				"id":     "op-typed-123",
 				"status": "SUBMITTED",
 			}))
@@ -842,7 +842,7 @@ func createMockTypedMessageServer(t *testing.T, signingKey *ecdsa.PrivateKey, pu
 			operationPolls++
 
 			if operationPolls < 2 {
-				require.NoError(t, json.NewEncoder(w).Encode(map[string]any{
+				assert.NoError(t, json.NewEncoder(w).Encode(map[string]any{
 					"id":     "op-typed-123",
 					"status": "PENDING_SIGNATURE",
 				}))
@@ -850,7 +850,7 @@ func createMockTypedMessageServer(t *testing.T, signingKey *ecdsa.PrivateKey, pu
 			}
 
 			if finalStatus != fireblocks.StatusCompleted {
-				require.NoError(t, json.NewEncoder(w).Encode(map[string]any{
+				assert.NoError(t, json.NewEncoder(w).Encode(map[string]any{
 					"id":     "op-typed-123",
 					"status": string(finalStatus),
 				}))
@@ -875,7 +875,7 @@ func createMockTypedMessageServer(t *testing.T, signingKey *ecdsa.PrivateKey, pu
 			rVal := hex.EncodeToString(sigBytes[:32])
 			sVal := hex.EncodeToString(sigBytes[32:64])
 
-			require.NoError(t, json.NewEncoder(w).Encode(map[string]any{
+			assert.NoError(t, json.NewEncoder(w).Encode(map[string]any{
 				"id":     "op-typed-123",
 				"status": "COMPLETED",
 				"signedMessages": []map[string]any{
@@ -1022,7 +1022,7 @@ func TestHashTypedData_EncodePrimitives(t *testing.T) {
 				require.Error(t, err)
 				require.Nil(t, hash)
 				if tt.errIs != nil {
-					assert.ErrorIs(t, err, tt.errIs)
+					require.ErrorIs(t, err, tt.errIs)
 				}
 			} else {
 				require.NoError(t, err)
