@@ -14,7 +14,7 @@ jobs:
       actions: read
     steps:
       - name: ci-lint-go
-        uses: smartcontractkit/.github/actions/ci-lint-go@5ef875a78da521085ad768ecf2ed5e25009496f7 # ci-lint-go@2.0.0
+        uses: smartcontractkit/.github/actions/ci-lint-go@15c181eecdc0948b5c7137cef923faeb7fc03ec0 # ci-lint-go@4.2.1
         with:
           go-version-file: go.mod
           golangci-lint-version: v2.15.0
@@ -31,7 +31,7 @@ jobs:
       actions: read
     steps:
       - name: ci-test-go
-        uses: smartcontractkit/.github/actions/ci-test-go@2b1d964024bb001ae9fba4f840019ac86ad1d824 # ci-test-go/v1
+        uses: smartcontractkit/.github/actions/ci-test-go@15c181eecdc0948b5c7137cef923faeb7fc03ec0 # ci-test-go@1.3.1
         with:
           use-gati: false
           go-test-cmd: go test ./...
