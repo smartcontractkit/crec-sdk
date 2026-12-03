@@ -31,11 +31,11 @@ func TestClient_Archive(t *testing.T) {
 			assert.Equal(t, "Apikey test-api-key", r.Header.Get("Authorization"))
 
 			body, err := io.ReadAll(r.Body)
-			require.NoError(t, err)
+			assert.NoError(t, err)
 			var updateReq apiClient.UpdateWatcher
 			err = json.Unmarshal(body, &updateReq)
-			require.NoError(t, err)
-			require.NotNil(t, updateReq.Status)
+			assert.NoError(t, err)
+			assert.NotNil(t, updateReq.Status)
 			assert.Equal(t, apiClient.WatcherStatusArchived, *updateReq.Status)
 
 			w.Header().Set("Content-Type", "application/json")
@@ -48,7 +48,7 @@ func TestClient_Archive(t *testing.T) {
 				Address:       "0x1234",
 				Status:        apiClient.WatcherStatusArchiving,
 			}
-			require.NoError(t, json.NewEncoder(w).Encode(response))
+			assert.NoError(t, json.NewEncoder(w).Encode(response))
 		}
 
 		client, server := setupTestClient(t, handler)
@@ -73,7 +73,7 @@ func TestClient_Archive(t *testing.T) {
 
 		require.Error(t, err)
 		assert.Nil(t, watcher)
-		assert.True(t, errors.Is(err, ErrChannelIDRequired), "Expected ErrChannelIDRequired, got: %v", err)
+		assert.ErrorIs(t, err, ErrChannelIDRequired, "Expected ErrChannelIDRequired, got: %v", err)
 	})
 
 	t.Run("EmptyWatcherID", func(t *testing.T) {
@@ -88,7 +88,7 @@ func TestClient_Archive(t *testing.T) {
 
 		require.Error(t, err)
 		assert.Nil(t, watcher)
-		assert.True(t, errors.Is(err, ErrWatcherIDRequired), "Expected ErrWatcherIDRequired, got: %v", err)
+		assert.ErrorIs(t, err, ErrWatcherIDRequired, "Expected ErrWatcherIDRequired, got: %v", err)
 	})
 
 	t.Run("NotFound", func(t *testing.T) {
@@ -98,7 +98,7 @@ func TestClient_Archive(t *testing.T) {
 		handler := func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Content-Type", "application/json")
 			w.WriteHeader(http.StatusNotFound)
-			require.NoError(t, json.NewEncoder(w).Encode(map[string]string{
+			assert.NoError(t, json.NewEncoder(w).Encode(map[string]string{
 				"message": "watcher with ID " + watcherID.String() + " not found",
 				"type":    "NOT_FOUND",
 				"code":    "WATCHER_NOT_FOUND",
@@ -112,7 +112,7 @@ func TestClient_Archive(t *testing.T) {
 
 		require.Error(t, err)
 		assert.Nil(t, watcher)
-		assert.True(t, errors.Is(err, ErrWatcherNotFound), "Expected ErrWatcherNotFound, got: %v", err)
+		assert.ErrorIs(t, err, ErrWatcherNotFound, "Expected ErrWatcherNotFound, got: %v", err)
 	})
 
 	t.Run("Conflict", func(t *testing.T) {
@@ -122,7 +122,7 @@ func TestClient_Archive(t *testing.T) {
 		handler := func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Content-Type", "application/json")
 			w.WriteHeader(http.StatusConflict)
-			require.NoError(t, json.NewEncoder(w).Encode(map[string]string{
+			assert.NoError(t, json.NewEncoder(w).Encode(map[string]string{
 				"message": "conflict error: the watcher was modified concurrently by another request",
 				"type":    "CONFLICT",
 				"code":    "WATCHER_ALREADY_EXISTS",
@@ -136,7 +136,7 @@ func TestClient_Archive(t *testing.T) {
 
 		require.Error(t, err)
 		assert.Nil(t, watcher)
-		assert.ErrorIs(t, err, ErrArchiveWatcher, "Expected ErrArchiveWatcher, got: %v", err)
+		require.ErrorIs(t, err, ErrArchiveWatcher, "Expected ErrArchiveWatcher, got: %v", err)
 		assert.ErrorIs(t, err, apierror.ErrWatcherAlreadyExists, "Expected apierror.ErrWatcherAlreadyExists, got: %v", err)
 	})
 
@@ -147,7 +147,7 @@ func TestClient_Archive(t *testing.T) {
 		handler := func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Content-Type", "application/json")
 			w.WriteHeader(http.StatusInternalServerError)
-			require.NoError(t, json.NewEncoder(w).Encode(map[string]string{
+			assert.NoError(t, json.NewEncoder(w).Encode(map[string]string{
 				"error": "Internal server error",
 			}))
 		}
@@ -159,7 +159,7 @@ func TestClient_Archive(t *testing.T) {
 
 		require.Error(t, err)
 		assert.Nil(t, watcher)
-		assert.True(t, errors.Is(err, ErrArchiveWatcher), "Expected ErrArchiveWatcher, got: %v", err)
+		assert.ErrorIs(t, err, ErrArchiveWatcher, "Expected ErrArchiveWatcher, got: %v", err)
 	})
 }
 
@@ -179,7 +179,7 @@ func TestClient_WaitForActive(t *testing.T) {
 				Address:       "0x1234",
 				Status:        apiClient.WatcherStatusActive,
 			}
-			require.NoError(t, json.NewEncoder(w).Encode(response))
+			assert.NoError(t, json.NewEncoder(w).Encode(response))
 		}
 
 		client, server := setupTestClient(t, handler)
@@ -217,7 +217,7 @@ func TestClient_WaitForActive(t *testing.T) {
 				Address:       "0x1234",
 				Status:        status,
 			}
-			require.NoError(t, json.NewEncoder(w).Encode(response))
+			assert.NoError(t, json.NewEncoder(w).Encode(response))
 		}
 
 		client, server := setupTestClient(t, handler)
@@ -246,7 +246,7 @@ func TestClient_WaitForActive(t *testing.T) {
 				Address:       "0x1234",
 				Status:        apiClient.WatcherStatusFailed,
 			}
-			require.NoError(t, json.NewEncoder(w).Encode(response))
+			assert.NoError(t, json.NewEncoder(w).Encode(response))
 		}
 
 		client, server := setupTestClient(t, handler)
@@ -256,7 +256,7 @@ func TestClient_WaitForActive(t *testing.T) {
 
 		require.Error(t, err)
 		assert.Nil(t, watcher)
-		assert.True(t, errors.Is(err, ErrWatcherDeploymentFailed), "Expected ErrWatcherDeploymentFailed, got: %v", err)
+		assert.ErrorIs(t, err, ErrWatcherDeploymentFailed, "Expected ErrWatcherDeploymentFailed, got: %v", err)
 	})
 
 	t.Run("Timeout", func(t *testing.T) {
@@ -274,7 +274,7 @@ func TestClient_WaitForActive(t *testing.T) {
 				Address:       "0x1234",
 				Status:        apiClient.WatcherStatusPending,
 			}
-			require.NoError(t, json.NewEncoder(w).Encode(response))
+			assert.NoError(t, json.NewEncoder(w).Encode(response))
 		}
 
 		client, server := setupTestClient(t, handler)
@@ -284,7 +284,7 @@ func TestClient_WaitForActive(t *testing.T) {
 
 		require.Error(t, err)
 		assert.Nil(t, watcher)
-		assert.True(t, errors.Is(err, ErrWaitForActiveTimeout), "Expected ErrWaitForActiveTimeout, got: %v", err)
+		assert.ErrorIs(t, err, ErrWaitForActiveTimeout, "Expected ErrWaitForActiveTimeout, got: %v", err)
 	})
 
 	t.Run("EmptyChannelID", func(t *testing.T) {
@@ -299,7 +299,7 @@ func TestClient_WaitForActive(t *testing.T) {
 
 		require.Error(t, err)
 		assert.Nil(t, watcher)
-		assert.True(t, errors.Is(err, ErrChannelIDRequired), "Expected ErrChannelIDRequired, got: %v", err)
+		assert.ErrorIs(t, err, ErrChannelIDRequired, "Expected ErrChannelIDRequired, got: %v", err)
 	})
 
 	t.Run("EmptyWatcherID", func(t *testing.T) {
@@ -314,7 +314,7 @@ func TestClient_WaitForActive(t *testing.T) {
 
 		require.Error(t, err)
 		assert.Nil(t, watcher)
-		assert.True(t, errors.Is(err, ErrWatcherIDRequired), "Expected ErrWatcherIDRequired, got: %v", err)
+		assert.ErrorIs(t, err, ErrWatcherIDRequired, "Expected ErrWatcherIDRequired, got: %v", err)
 	})
 
 	t.Run("ArchivingStatus", func(t *testing.T) {
@@ -332,7 +332,7 @@ func TestClient_WaitForActive(t *testing.T) {
 				Address:       "0x1234",
 				Status:        apiClient.WatcherStatusArchiving,
 			}
-			require.NoError(t, json.NewEncoder(w).Encode(response))
+			assert.NoError(t, json.NewEncoder(w).Encode(response))
 		}
 
 		client, server := setupTestClient(t, handler)
@@ -342,7 +342,7 @@ func TestClient_WaitForActive(t *testing.T) {
 
 		require.Error(t, err)
 		assert.Nil(t, watcher)
-		assert.True(t, errors.Is(err, ErrWatcherIsArchiving), "Expected ErrWatcherIsArchiving, got: %v", err)
+		assert.ErrorIs(t, err, ErrWatcherIsArchiving, "Expected ErrWatcherIsArchiving, got: %v", err)
 	})
 
 	t.Run("ContextCancellation", func(t *testing.T) {
@@ -361,7 +361,7 @@ func TestClient_WaitForActive(t *testing.T) {
 				Address:       "0x1234",
 				Status:        apiClient.WatcherStatusPending,
 			}
-			require.NoError(t, json.NewEncoder(w).Encode(response))
+			assert.NoError(t, json.NewEncoder(w).Encode(response))
 		}
 
 		client, server := setupTestClient(t, handler)
@@ -380,7 +380,7 @@ func TestClient_WaitForActive(t *testing.T) {
 
 		require.Error(t, err)
 		assert.Nil(t, watcher)
-		assert.True(t, err == context.Canceled || strings.Contains(err.Error(), "context canceled"),
+		assert.True(t, errors.Is(err, context.Canceled) || strings.Contains(err.Error(), "context canceled"),
 			"Expected context cancellation error, got: %v", err)
 	})
 
@@ -397,7 +397,7 @@ func TestClient_WaitForActive(t *testing.T) {
 			if attemptCount <= 2 {
 				w.WriteHeader(http.StatusServiceUnavailable)
 				_, writeErr := w.Write([]byte(`{"error": "service temporarily unavailable"}`))
-				require.NoError(t, writeErr)
+				assert.NoError(t, writeErr)
 				return
 			}
 
@@ -411,7 +411,7 @@ func TestClient_WaitForActive(t *testing.T) {
 				Address:       "0x1234",
 				Status:        apiClient.WatcherStatusActive,
 			}
-			require.NoError(t, json.NewEncoder(w).Encode(response))
+			assert.NoError(t, json.NewEncoder(w).Encode(response))
 		}
 
 		client, server := setupTestClient(t, handler)
@@ -436,7 +436,7 @@ func TestClient_WaitForActive(t *testing.T) {
 			w.Header().Set("Content-Type", "application/json")
 			w.WriteHeader(http.StatusServiceUnavailable)
 			_, writeErr := w.Write([]byte(`{"error": "service temporarily unavailable"}`))
-			require.NoError(t, writeErr)
+			assert.NoError(t, writeErr)
 		}
 
 		client, server := setupTestClient(t, handler)
@@ -446,7 +446,7 @@ func TestClient_WaitForActive(t *testing.T) {
 
 		require.Error(t, err)
 		assert.Nil(t, watcher)
-		assert.True(t, errors.Is(err, ErrWaitForActiveTimeout), "Expected timeout error, got: %v", err)
+		require.ErrorIs(t, err, ErrWaitForActiveTimeout, "Expected timeout error, got: %v", err)
 		assert.Greater(t, attemptCount, 1, "Should have retried multiple times before timeout")
 	})
 
@@ -461,7 +461,7 @@ func TestClient_WaitForActive(t *testing.T) {
 			w.Header().Set("Content-Type", "application/json")
 			w.WriteHeader(http.StatusBadRequest)
 			_, writeErr := w.Write([]byte(`{"error": "bad request"}`))
-			require.NoError(t, writeErr)
+			assert.NoError(t, writeErr)
 		}
 
 		client, server := setupTestClient(t, handler)
@@ -472,7 +472,7 @@ func TestClient_WaitForActive(t *testing.T) {
 		require.Error(t, err)
 		assert.Nil(t, watcher)
 		assert.Equal(t, 1, attemptCount, "Should NOT retry permanent errors")
-		assert.True(t, errors.Is(err, ErrCheckWatcherStatus), "Expected ErrCheckWatcherStatus, got: %v", err)
+		assert.ErrorIs(t, err, ErrCheckWatcherStatus, "Expected ErrCheckWatcherStatus, got: %v", err)
 	})
 
 	t.Run("TransientError500_Retry_EventuallySucceeds", func(t *testing.T) {
@@ -488,7 +488,7 @@ func TestClient_WaitForActive(t *testing.T) {
 			if attemptCount <= 2 {
 				w.WriteHeader(http.StatusInternalServerError)
 				_, writeErr := w.Write([]byte(`{"error": "internal server error"}`))
-				require.NoError(t, writeErr)
+				assert.NoError(t, writeErr)
 				return
 			}
 
@@ -502,7 +502,7 @@ func TestClient_WaitForActive(t *testing.T) {
 				Address:       "0x1234",
 				Status:        apiClient.WatcherStatusActive,
 			}
-			require.NoError(t, json.NewEncoder(w).Encode(response))
+			assert.NoError(t, json.NewEncoder(w).Encode(response))
 		}
 
 		client, server := setupTestClient(t, handler)

@@ -24,9 +24,9 @@ const (
 
 // Sentinel errors for Privy signer configuration and HTTP responses.
 var (
-	ErrAppIDRequired    = errors.New("appID cannot be empty")
+	ErrAppIDRequired     = errors.New("appID cannot be empty")
 	ErrAppSecretRequired = errors.New("appSecret cannot be empty")
-	ErrWalletIDRequired = errors.New("walletID cannot be empty")
+	ErrWalletIDRequired  = errors.New("walletID cannot be empty")
 
 	ErrEnvPrivyAppIDNotSet     = errors.New("PRIVY_APP_ID environment variable not set")
 	ErrEnvPrivyAppSecretNotSet = errors.New("PRIVY_APP_SECRET environment variable not set")
@@ -195,7 +195,7 @@ func (s *Signer) Sign(ctx context.Context, hash []byte) ([]byte, error) {
 	}
 
 	var rpcResp RPCResponse
-	if err := json.NewDecoder(resp.Body).Decode(&rpcResp); err != nil {
+	if err = json.NewDecoder(resp.Body).Decode(&rpcResp); err != nil {
 		return nil, fmt.Errorf("failed to decode RPC response: %w", err)
 	}
 

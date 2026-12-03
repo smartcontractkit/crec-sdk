@@ -5,7 +5,6 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"math/big"
 	"net/http"
@@ -54,7 +53,7 @@ func TestClient_Get(t *testing.T) {
 		query, err := client.Get(context.Background(), uuid.Nil, uuid.New())
 		require.Error(t, err)
 		assert.Nil(t, query)
-		assert.ErrorIs(t, err, ErrChannelIDRequired)
+		require.ErrorIs(t, err, ErrChannelIDRequired)
 
 		query, err = client.Get(context.Background(), uuid.New(), uuid.Nil)
 		require.Error(t, err)
@@ -72,7 +71,7 @@ func TestClient_Get(t *testing.T) {
 
 		require.Error(t, err)
 		assert.Nil(t, query)
-		assert.ErrorIs(t, err, ErrGetQuery)
+		require.ErrorIs(t, err, ErrGetQuery)
 		assert.NotErrorIs(t, err, ErrQueryNotFound)
 	})
 
@@ -167,12 +166,12 @@ func TestClient_List_ValidationAndErrors(t *testing.T) {
 
 		_, _, err := client.List(context.Background(), ListInput{ChannelID: uuid.Nil})
 		require.Error(t, err)
-		assert.ErrorIs(t, err, ErrChannelIDRequired)
+		require.ErrorIs(t, err, ErrChannelIDRequired)
 
 		limit := 101
 		_, _, err = client.List(context.Background(), ListInput{ChannelID: uuid.New(), Limit: &limit})
 		require.Error(t, err)
-		assert.ErrorIs(t, err, ErrInvalidLimit)
+		require.ErrorIs(t, err, ErrInvalidLimit)
 
 		offset := int64(-1)
 		_, _, err = client.List(context.Background(), ListInput{ChannelID: uuid.New(), Offset: &offset})
@@ -244,7 +243,7 @@ func TestClient_Wait_ContextDeadline(t *testing.T) {
 
 	require.Error(t, err)
 	assert.Nil(t, query)
-	assert.True(t, errors.Is(err, context.DeadlineExceeded), "expected context deadline exceeded, got %v", err)
+	assert.ErrorIs(t, err, context.DeadlineExceeded, "expected context deadline exceeded, got %v", err)
 }
 
 func TestClient_Wait_MaxWaitTimeout(t *testing.T) {
@@ -272,11 +271,11 @@ func TestClient_CallContract(t *testing.T) {
 			assert.Equal(t, "/channels/"+channelID.String()+"/queries", r.URL.Path)
 
 			var req apiClient.CreateQuery
-			require.NoError(t, json.NewDecoder(r.Body).Decode(&req))
+			assert.NoError(t, json.NewDecoder(r.Body).Decode(&req))
 			assert.Equal(t, "call-contract-1", req.IdempotencyKey)
 			assert.Equal(t, "0x18160ddd", req.Params.CallData)
-			require.NotNil(t, req.Params.FromAddress)
-			assert.Equal(t, "0x000000000000000000000000000000000000dead", string(*req.Params.FromAddress))
+			assert.NotNil(t, req.Params.FromAddress)
+			assert.Equal(t, "0x000000000000000000000000000000000000dead", *req.Params.FromAddress)
 
 			writeJSON(t, w, http.StatusAccepted, apiClient.QueryAcceptedResponse{
 				QueryId: queryID,
@@ -340,15 +339,15 @@ func TestClient_CreateEVMCall_Wait_ResultFromQuery(t *testing.T) {
 			assert.Equal(t, "/channels/"+channelID.String()+"/queries", r.URL.Path)
 
 			var req apiClient.CreateQuery
-			require.NoError(t, json.NewDecoder(r.Body).Decode(&req))
+			assert.NoError(t, json.NewDecoder(r.Body).Decode(&req))
 			assert.Equal(t, "async-read-1", req.IdempotencyKey)
 			assert.Equal(t, apiClient.QueryKindEVMCall, req.QueryKind)
-			assert.Equal(t, testChainSelector, string(req.ChainSelector))
-			assert.Equal(t, testContractAddress, string(req.Params.ContractAddress))
+			assert.Equal(t, testChainSelector, req.ChainSelector)
+			assert.Equal(t, testContractAddress, req.Params.ContractAddress)
 			assert.Equal(t, "0x18160ddd", req.Params.CallData)
 
 			discriminator, err := req.Params.BlockSelection.Discriminator()
-			require.NoError(t, err)
+			assert.NoError(t, err)
 			assert.Equal(t, "finalized", discriminator)
 
 			postSeen = true
@@ -416,7 +415,7 @@ func TestClient_CallContractWithABI(t *testing.T) {
 		switch r.Method {
 		case http.MethodPost:
 			var req apiClient.CreateQuery
-			require.NoError(t, json.NewDecoder(r.Body).Decode(&req))
+			assert.NoError(t, json.NewDecoder(r.Body).Decode(&req))
 			assert.Equal(t, "abi-call-1", req.IdempotencyKey)
 			assert.Equal(t, "0x18160ddd", req.Params.CallData)
 
@@ -514,7 +513,7 @@ func TestClient_CallContractWithABI_Validation(t *testing.T) {
 		IdempotencyKey:  "abi-validation-1",
 	})
 	require.Error(t, err)
-	assert.ErrorIs(t, err, ErrABIRequired)
+	require.ErrorIs(t, err, ErrABIRequired)
 
 	_, err = client.CallContractWithABI(context.Background(), CallContractWithABIInput{
 		ChannelID:       uuid.New(),
@@ -526,7 +525,7 @@ func TestClient_CallContractWithABI_Validation(t *testing.T) {
 		IdempotencyKey:  "abi-validation-2",
 	})
 	require.Error(t, err)
-	assert.ErrorIs(t, err, ErrABIArgumentCount)
+	require.ErrorIs(t, err, ErrABIArgumentCount)
 
 	_, err = client.CallContractWithABI(context.Background(), CallContractWithABIInput{
 		ChannelID:       uuid.New(),
@@ -575,7 +574,7 @@ func TestResultFromQuery(t *testing.T) {
 
 		require.Error(t, err)
 		assert.Nil(t, result)
-		assert.ErrorIs(t, err, ErrDecodeVerifiableResult)
+		require.ErrorIs(t, err, ErrDecodeVerifiableResult)
 		assert.ErrorIs(t, err, ErrVerifiableResultRequired)
 	})
 
@@ -658,7 +657,7 @@ func TestDecodeVerifiableResult(t *testing.T) {
 
 		require.Error(t, err)
 		assert.Nil(t, event)
-		assert.ErrorIs(t, err, ErrDecodeVerifiableResult)
+		require.ErrorIs(t, err, ErrDecodeVerifiableResult)
 		assert.ErrorIs(t, err, ErrVerifiableResultRequired)
 	})
 

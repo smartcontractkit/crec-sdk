@@ -131,7 +131,7 @@ func (op *Operation) EIP712Message() (apitypes.TypedDataMessage, error) {
 // Returns an error if chainId is invalid or the operation has no transactions.
 // ChainId is parsed as int64 because go-ethereum's apitypes.TypedDataDomain uses
 // math.HexOrDecimal256 for ChainID, whose constructor accepts only int64.
-func (op *Operation) TypedData(chainId string) (*apitypes.TypedData, error) {
+func (op *Operation) TypedData(chainID string) (*apitypes.TypedData, error) {
 	if op.ID == nil {
 		return nil, ErrOperationIDRequired
 	}
@@ -157,15 +157,15 @@ func (op *Operation) TypedData(chainId string) (*apitypes.TypedData, error) {
 		}
 	}
 
-	chainIdInt, err := strconv.ParseInt(chainId, 10, 64)
+	chainIDInt, err := strconv.ParseInt(chainID, 10, 64)
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrFailedParseChainID, err)
 	}
-	if chainIdInt < 0 {
+	if chainIDInt < 0 {
 		return nil, ErrChainIDNonNegative
 	}
 
-	domain := SmartAccountEIP712Domain(chainIdInt, op.Account)
+	domain := SmartAccountEIP712Domain(chainIDInt, op.Account)
 	message, err := op.EIP712Message()
 	if err != nil {
 		return nil, err
@@ -196,7 +196,7 @@ func (op *Operation) TypedData(chainId string) (*apitypes.TypedData, error) {
 type EIP712Domain struct {
 	Name              string         `json:"name"`
 	Version           string         `json:"version"`
-	ChainId           int64          `json:"chainId"`
+	ChainId           int64          `json:"chainId"` //nolint:revive // exported API; rename in a breaking release
 	VerifyingContract common.Address `json:"verifyingContract"`
 }
 
@@ -228,11 +228,11 @@ func (d *EIP712Domain) TypedData() apitypes.TypedDataDomain {
 }
 
 // SmartAccountEIP712Domain creates the EIP-712 domain for the smart account contract.
-func SmartAccountEIP712Domain(chainId int64, account common.Address) *EIP712Domain {
+func SmartAccountEIP712Domain(chainID int64, account common.Address) *EIP712Domain {
 	return &EIP712Domain{
 		Name:              EIP712DomainName,
 		Version:           EIP712DomainVersion,
-		ChainId:           chainId,
+		ChainId:           chainID,
 		VerifyingContract: account,
 	}
 }

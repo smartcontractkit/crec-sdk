@@ -3,7 +3,6 @@ package wallets
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"io"
 	"log/slog"
 	"net/http"
@@ -66,7 +65,7 @@ func TestNewClient(t *testing.T) {
 
 		require.Error(t, err)
 		assert.Nil(t, client)
-		assert.True(t, errors.Is(err, ErrOptionsRequired), "Expected ErrOptionsRequired, got: %v", err)
+		assert.ErrorIs(t, err, ErrOptionsRequired, "Expected ErrOptionsRequired, got: %v", err)
 	})
 
 	t.Run("NilAPIClient", func(t *testing.T) {
@@ -78,7 +77,7 @@ func TestNewClient(t *testing.T) {
 
 		require.Error(t, err)
 		assert.Nil(t, client)
-		assert.True(t, errors.Is(err, ErrAPIClientRequired), "Expected ErrAPIClientRequired, got: %v", err)
+		assert.ErrorIs(t, err, ErrAPIClientRequired, "Expected ErrAPIClientRequired, got: %v", err)
 	})
 
 	t.Run("DefaultLogger", func(t *testing.T) {
@@ -112,15 +111,15 @@ func TestClient_Create(t *testing.T) {
 
 			// Read and validate request body
 			body, err := io.ReadAll(r.Body)
-			require.NoError(t, err)
+			assert.NoError(t, err)
 
 			var createReq apiClient.CreateWallet
 			err = json.Unmarshal(body, &createReq)
-			require.NoError(t, err)
+			assert.NoError(t, err)
 			assert.Equal(t, walletName, createReq.Name)
 			assert.Equal(t, chainSelector, createReq.ChainSelector)
 			assert.Equal(t, ownerAddress, createReq.WalletOwnerAddress)
-			require.NotNil(t, createReq.Configuration)
+			assert.NotNil(t, createReq.Configuration)
 			expectedJSON, _ := json.Marshal(configuration["allowed_signers"])
 			actualJSON, _ := json.Marshal((*createReq.Configuration)["allowed_signers"])
 			assert.JSONEq(t, string(expectedJSON), string(actualJSON))
@@ -134,7 +133,7 @@ func TestClient_Create(t *testing.T) {
 				Address:       walletAddress,
 				ChainSelector: chainSelector,
 			}
-			require.NoError(t, json.NewEncoder(w).Encode(response))
+			assert.NoError(t, json.NewEncoder(w).Encode(response))
 		}
 
 		client, server := setupTestClient(t, handler)
@@ -168,14 +167,14 @@ func TestClient_Create(t *testing.T) {
 
 		handler := func(w http.ResponseWriter, r *http.Request) {
 			body, err := io.ReadAll(r.Body)
-			require.NoError(t, err)
+			assert.NoError(t, err)
 			var createReq apiClient.CreateWallet
-			require.NoError(t, json.Unmarshal(body, &createReq))
+			assert.NoError(t, json.Unmarshal(body, &createReq))
 			assert.Nil(t, createReq.StatusChannelId)
 
 			w.Header().Set("Content-Type", "application/json")
 			w.WriteHeader(http.StatusCreated)
-			require.NoError(t, json.NewEncoder(w).Encode(apiClient.Wallet{
+			assert.NoError(t, json.NewEncoder(w).Encode(apiClient.Wallet{
 				WalletId:      walletID,
 				Name:          walletName,
 				Address:       walletAddress,
@@ -230,11 +229,11 @@ func TestClient_Create(t *testing.T) {
 
 			// Read and validate request body
 			body, err := io.ReadAll(r.Body)
-			require.NoError(t, err)
+			assert.NoError(t, err)
 
 			var createReq apiClient.CreateWallet
 			err = json.Unmarshal(body, &createReq)
-			require.NoError(t, err)
+			assert.NoError(t, err)
 			assert.Equal(t, walletName, createReq.Name)
 			assert.Equal(t, chainSelector, createReq.ChainSelector)
 			assert.Equal(t, ownerAddress, createReq.WalletOwnerAddress)
@@ -251,7 +250,7 @@ func TestClient_Create(t *testing.T) {
 				ChainSelector:   chainSelector,
 				StatusChannelId: &statusChannelID,
 			}
-			require.NoError(t, json.NewEncoder(w).Encode(response))
+			assert.NoError(t, json.NewEncoder(w).Encode(response))
 		}
 
 		client, server := setupTestClient(t, handler)
@@ -297,7 +296,7 @@ func TestClient_Create(t *testing.T) {
 
 		require.Error(t, err)
 		assert.Nil(t, wallet)
-		assert.True(t, errors.Is(err, ErrNameRequired))
+		assert.ErrorIs(t, err, ErrNameRequired)
 	})
 
 	t.Run("EmptyChainSelector", func(t *testing.T) {
@@ -321,7 +320,7 @@ func TestClient_Create(t *testing.T) {
 
 		require.Error(t, err)
 		assert.Nil(t, wallet)
-		assert.True(t, errors.Is(err, ErrChainSelectorRequired))
+		assert.ErrorIs(t, err, ErrChainSelectorRequired)
 	})
 
 	t.Run("EmptyOwnerAddress", func(t *testing.T) {
@@ -345,7 +344,7 @@ func TestClient_Create(t *testing.T) {
 
 		require.Error(t, err)
 		assert.Nil(t, wallet)
-		assert.True(t, errors.Is(err, ErrWalletOwnerAddressRequired))
+		assert.ErrorIs(t, err, ErrWalletOwnerAddressRequired)
 	})
 
 	t.Run("InvalidOwnerAddress", func(t *testing.T) {
@@ -369,7 +368,7 @@ func TestClient_Create(t *testing.T) {
 
 		require.Error(t, err)
 		assert.Nil(t, wallet)
-		assert.True(t, errors.Is(err, ErrInvalidWalletOwnerAddress))
+		assert.ErrorIs(t, err, ErrInvalidWalletOwnerAddress)
 	})
 
 	t.Run("EmptyWalletType", func(t *testing.T) {
@@ -393,7 +392,7 @@ func TestClient_Create(t *testing.T) {
 
 		require.Error(t, err)
 		assert.Nil(t, wallet)
-		assert.True(t, errors.Is(err, ErrWalletTypeRequired))
+		assert.ErrorIs(t, err, ErrWalletTypeRequired)
 	})
 
 	t.Run("NameTooLong", func(t *testing.T) {
@@ -417,7 +416,7 @@ func TestClient_Create(t *testing.T) {
 
 		require.Error(t, err)
 		assert.Nil(t, wallet)
-		assert.True(t, errors.Is(err, ErrNameTooLong))
+		assert.ErrorIs(t, err, ErrNameTooLong)
 	})
 
 	t.Run("UnexpectedStatusCode", func(t *testing.T) {
@@ -441,7 +440,7 @@ func TestClient_Create(t *testing.T) {
 
 		require.Error(t, err)
 		assert.Nil(t, wallet)
-		assert.True(t, errors.Is(err, ErrCreateWallet))
+		assert.ErrorIs(t, err, ErrCreateWallet)
 	})
 
 	t.Run("Conflict", func(t *testing.T) {
@@ -449,7 +448,7 @@ func TestClient_Create(t *testing.T) {
 			w.Header().Set("Content-Type", "application/json")
 			w.WriteHeader(http.StatusConflict)
 			code := apiClient.ApplicationErrorCodeWalletAlreadyExists
-			require.NoError(t, json.NewEncoder(w).Encode(apiClient.ApplicationError{
+			assert.NoError(t, json.NewEncoder(w).Encode(apiClient.ApplicationError{
 				Code:    &code,
 				Message: "wallet name already exists in the organization",
 				Type:    apiClient.CONFLICT,
@@ -472,7 +471,7 @@ func TestClient_Create(t *testing.T) {
 
 		require.Error(t, err)
 		assert.Nil(t, wallet)
-		assert.ErrorIs(t, err, ErrCreateWallet)
+		require.ErrorIs(t, err, ErrCreateWallet)
 		assert.ErrorIs(t, err, apierror.ErrWalletAlreadyExists)
 	})
 
@@ -486,9 +485,9 @@ func TestClient_Create(t *testing.T) {
 
 		handler := func(w http.ResponseWriter, r *http.Request) {
 			body, err := io.ReadAll(r.Body)
-			require.NoError(t, err)
+			assert.NoError(t, err)
 			var createReq apiClient.CreateWallet
-			require.NoError(t, json.Unmarshal(body, &createReq))
+			assert.NoError(t, json.Unmarshal(body, &createReq))
 			assert.Equal(t, apiClient.WalletTypeECDSA, createReq.WalletType)
 
 			w.Header().Set("Content-Type", "application/json")
@@ -499,7 +498,7 @@ func TestClient_Create(t *testing.T) {
 				Address:       walletAddress,
 				ChainSelector: chainSelector,
 			}
-			require.NoError(t, json.NewEncoder(w).Encode(response))
+			assert.NoError(t, json.NewEncoder(w).Encode(response))
 		}
 
 		client, server := setupTestClient(t, handler)
@@ -529,9 +528,9 @@ func TestClient_Create(t *testing.T) {
 
 		handler := func(w http.ResponseWriter, r *http.Request) {
 			body, err := io.ReadAll(r.Body)
-			require.NoError(t, err)
+			assert.NoError(t, err)
 			var createReq apiClient.CreateWallet
-			require.NoError(t, json.Unmarshal(body, &createReq))
+			assert.NoError(t, json.Unmarshal(body, &createReq))
 			assert.Equal(t, apiClient.WalletTypeRSA, createReq.WalletType)
 
 			w.Header().Set("Content-Type", "application/json")
@@ -542,7 +541,7 @@ func TestClient_Create(t *testing.T) {
 				Address:       walletAddress,
 				ChainSelector: chainSelector,
 			}
-			require.NoError(t, json.NewEncoder(w).Encode(response))
+			assert.NoError(t, json.NewEncoder(w).Encode(response))
 		}
 
 		client, server := setupTestClient(t, handler)
@@ -580,14 +579,14 @@ func TestClient_Create(t *testing.T) {
 
 		handler := func(w http.ResponseWriter, r *http.Request) {
 			body, err := io.ReadAll(r.Body)
-			require.NoError(t, err)
+			assert.NoError(t, err)
 			var createReq apiClient.CreateWallet
-			require.NoError(t, json.Unmarshal(body, &createReq))
+			assert.NoError(t, json.Unmarshal(body, &createReq))
 			assert.Equal(t, apiClient.WalletTypeProtectedECDSA, createReq.WalletType)
 
 			w.Header().Set("Content-Type", "application/json")
 			w.WriteHeader(http.StatusCreated)
-			require.NoError(t, json.NewEncoder(w).Encode(apiClient.Wallet{
+			assert.NoError(t, json.NewEncoder(w).Encode(apiClient.Wallet{
 				WalletId:      walletID,
 				Name:          walletName,
 				Address:       walletAddress,
@@ -616,18 +615,18 @@ func TestClient_Create(t *testing.T) {
 
 		handler := func(w http.ResponseWriter, r *http.Request) {
 			body, err := io.ReadAll(r.Body)
-			require.NoError(t, err)
+			assert.NoError(t, err)
 
 			// Configuration is optional. When nil, the configuration key
 			// must be absent from the serialized body (not null, not {}).
 			var raw map[string]json.RawMessage
-			require.NoError(t, json.Unmarshal(body, &raw))
+			assert.NoError(t, json.Unmarshal(body, &raw))
 			_, ok := raw["configuration"]
 			assert.False(t, ok, "configuration key must be absent when nil")
 
 			w.Header().Set("Content-Type", "application/json")
 			w.WriteHeader(http.StatusCreated)
-			require.NoError(t, json.NewEncoder(w).Encode(apiClient.Wallet{
+			assert.NoError(t, json.NewEncoder(w).Encode(apiClient.Wallet{
 				WalletId:      walletID,
 				Name:          "test",
 				Address:       "0x1234567890abcdef1234567890abcdef12345678",
@@ -658,7 +657,7 @@ func TestClient_Get(t *testing.T) {
 
 		require.Error(t, err)
 		assert.Nil(t, wallet)
-		assert.True(t, errors.Is(err, ErrWalletIDRequired))
+		assert.ErrorIs(t, err, ErrWalletIDRequired)
 	})
 
 	t.Run("Success", func(t *testing.T) {
@@ -680,7 +679,7 @@ func TestClient_Get(t *testing.T) {
 				Address:       walletAddress,
 				ChainSelector: chainSelector,
 			}
-			require.NoError(t, json.NewEncoder(w).Encode(response))
+			assert.NoError(t, json.NewEncoder(w).Encode(response))
 		}
 
 		client, server := setupTestClient(t, handler)
@@ -709,7 +708,7 @@ func TestClient_Get(t *testing.T) {
 
 		require.Error(t, err)
 		assert.Nil(t, wallet)
-		assert.True(t, errors.Is(err, ErrWalletNotFound))
+		assert.ErrorIs(t, err, ErrWalletNotFound)
 	})
 
 	t.Run("UnexpectedStatusCode", func(t *testing.T) {
@@ -726,7 +725,7 @@ func TestClient_Get(t *testing.T) {
 
 		require.Error(t, err)
 		assert.Nil(t, wallet)
-		assert.True(t, errors.Is(err, ErrGetWallet))
+		assert.ErrorIs(t, err, ErrGetWallet)
 	})
 }
 
@@ -761,7 +760,7 @@ func TestClient_List(t *testing.T) {
 				},
 				HasMore: false,
 			}
-			require.NoError(t, json.NewEncoder(w).Encode(response))
+			assert.NoError(t, json.NewEncoder(w).Encode(response))
 		}
 
 		client, server := setupTestClient(t, handler)
@@ -802,7 +801,7 @@ func TestClient_List(t *testing.T) {
 				Data:    []apiClient.Wallet{},
 				HasMore: true,
 			}
-			require.NoError(t, json.NewEncoder(w).Encode(response))
+			assert.NoError(t, json.NewEncoder(w).Encode(response))
 		}
 
 		client, server := setupTestClient(t, handler)
@@ -836,7 +835,7 @@ func TestClient_List(t *testing.T) {
 		require.Error(t, err)
 		assert.Nil(t, wallets)
 		assert.False(t, hasMore)
-		assert.True(t, errors.Is(err, ErrListWallets))
+		assert.ErrorIs(t, err, ErrListWallets)
 	})
 
 	t.Run("InvalidLimit_Zero", func(t *testing.T) {
@@ -851,7 +850,7 @@ func TestClient_List(t *testing.T) {
 		require.Error(t, err)
 		assert.Nil(t, wallets)
 		assert.False(t, hasMore)
-		assert.True(t, errors.Is(err, ErrInvalidLimit))
+		assert.ErrorIs(t, err, ErrInvalidLimit)
 	})
 
 	t.Run("InvalidLimit_Negative", func(t *testing.T) {
@@ -866,7 +865,7 @@ func TestClient_List(t *testing.T) {
 		require.Error(t, err)
 		assert.Nil(t, wallets)
 		assert.False(t, hasMore)
-		assert.True(t, errors.Is(err, ErrInvalidLimit))
+		assert.ErrorIs(t, err, ErrInvalidLimit)
 	})
 
 	t.Run("InvalidOffset_Negative", func(t *testing.T) {
@@ -881,7 +880,7 @@ func TestClient_List(t *testing.T) {
 		require.Error(t, err)
 		assert.Nil(t, wallets)
 		assert.False(t, hasMore)
-		assert.True(t, errors.Is(err, ErrInvalidOffset))
+		assert.ErrorIs(t, err, ErrInvalidOffset)
 	})
 
 	t.Run("InvalidOwner_InvalidAddress", func(t *testing.T) {
@@ -896,7 +895,7 @@ func TestClient_List(t *testing.T) {
 		require.Error(t, err)
 		assert.Nil(t, wallets)
 		assert.False(t, hasMore)
-		assert.True(t, errors.Is(err, ErrInvalidOwnerAddress))
+		assert.ErrorIs(t, err, ErrInvalidOwnerAddress)
 	})
 }
 
@@ -910,7 +909,7 @@ func TestClient_Update(t *testing.T) {
 		})
 
 		require.Error(t, err)
-		assert.True(t, errors.Is(err, ErrWalletIDRequired))
+		assert.ErrorIs(t, err, ErrWalletIDRequired)
 	})
 
 	t.Run("Success", func(t *testing.T) {
@@ -924,12 +923,12 @@ func TestClient_Update(t *testing.T) {
 
 			// Read and validate request body
 			body, err := io.ReadAll(r.Body)
-			require.NoError(t, err)
+			assert.NoError(t, err)
 
 			var updateReq apiClient.UpdateWallet
 			err = json.Unmarshal(body, &updateReq)
-			require.NoError(t, err)
-			require.NotNil(t, updateReq.Name)
+			assert.NoError(t, err)
+			assert.NotNil(t, updateReq.Name)
 			assert.Equal(t, newName, *updateReq.Name)
 
 			w.WriteHeader(http.StatusOK)
@@ -958,7 +957,7 @@ func TestClient_Update(t *testing.T) {
 		})
 
 		require.Error(t, err)
-		assert.True(t, errors.Is(err, ErrNameRequired))
+		assert.ErrorIs(t, err, ErrNameRequired)
 	})
 
 	t.Run("NameTooLong", func(t *testing.T) {
@@ -975,7 +974,7 @@ func TestClient_Update(t *testing.T) {
 		})
 
 		require.Error(t, err)
-		assert.True(t, errors.Is(err, ErrNameTooLong))
+		assert.ErrorIs(t, err, ErrNameTooLong)
 	})
 
 	t.Run("NotFound", func(t *testing.T) {
@@ -993,7 +992,7 @@ func TestClient_Update(t *testing.T) {
 		})
 
 		require.Error(t, err)
-		assert.True(t, errors.Is(err, ErrWalletNotFound))
+		assert.ErrorIs(t, err, ErrWalletNotFound)
 	})
 
 	t.Run("UnexpectedStatusCode", func(t *testing.T) {
@@ -1011,7 +1010,7 @@ func TestClient_Update(t *testing.T) {
 		})
 
 		require.Error(t, err)
-		assert.True(t, errors.Is(err, ErrUpdateWallet))
+		assert.ErrorIs(t, err, ErrUpdateWallet)
 	})
 
 	t.Run("Conflict", func(t *testing.T) {
@@ -1021,7 +1020,7 @@ func TestClient_Update(t *testing.T) {
 			w.Header().Set("Content-Type", "application/json")
 			w.WriteHeader(http.StatusConflict)
 			code := apiClient.ApplicationErrorCodeWalletAlreadyArchived
-			require.NoError(t, json.NewEncoder(w).Encode(apiClient.ApplicationError{
+			assert.NoError(t, json.NewEncoder(w).Encode(apiClient.ApplicationError{
 				Code:    &code,
 				Message: "conflict error: wallet already in archived state",
 				Type:    apiClient.CONFLICT,
@@ -1036,7 +1035,7 @@ func TestClient_Update(t *testing.T) {
 		})
 
 		require.Error(t, err)
-		assert.ErrorIs(t, err, ErrUpdateWallet)
+		require.ErrorIs(t, err, ErrUpdateWallet)
 		assert.ErrorIs(t, err, apierror.ErrWalletAlreadyArchived)
 	})
 }
@@ -1051,11 +1050,11 @@ func TestClient_Archive(t *testing.T) {
 			assert.Equal(t, "Apikey test-api-key", r.Header.Get("Authorization"))
 
 			body, err := io.ReadAll(r.Body)
-			require.NoError(t, err)
+			assert.NoError(t, err)
 
 			var updateReq apiClient.UpdateWallet
 			err = json.Unmarshal(body, &updateReq)
-			require.NoError(t, err)
+			assert.NoError(t, err)
 			assert.NotNil(t, updateReq.Status)
 			assert.Equal(t, apiClient.WalletStatusArchived, *updateReq.Status)
 
@@ -1066,7 +1065,7 @@ func TestClient_Archive(t *testing.T) {
 				Name:     "test-wallet",
 				Status:   apiClient.WalletStatusArchived,
 			}
-			require.NoError(t, json.NewEncoder(w).Encode(response))
+			assert.NoError(t, json.NewEncoder(w).Encode(response))
 		}
 
 		client, server := setupTestClient(t, handler)
@@ -1084,7 +1083,7 @@ func TestClient_Archive(t *testing.T) {
 		err := client.Archive(context.Background(), uuid.Nil)
 
 		require.Error(t, err)
-		assert.True(t, errors.Is(err, ErrWalletIDRequired))
+		assert.ErrorIs(t, err, ErrWalletIDRequired)
 	})
 
 	t.Run("NotFound", func(t *testing.T) {
@@ -1093,7 +1092,7 @@ func TestClient_Archive(t *testing.T) {
 		handler := func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Content-Type", "application/json")
 			w.WriteHeader(http.StatusNotFound)
-			require.NoError(t, json.NewEncoder(w).Encode(map[string]string{
+			assert.NoError(t, json.NewEncoder(w).Encode(map[string]string{
 				"message": "Wallet not found",
 				"type":    "Not found",
 			}))
@@ -1105,7 +1104,7 @@ func TestClient_Archive(t *testing.T) {
 		err := client.Archive(context.Background(), walletID)
 
 		require.Error(t, err)
-		assert.True(t, errors.Is(err, ErrWalletNotFound))
+		assert.ErrorIs(t, err, ErrWalletNotFound)
 	})
 
 	t.Run("UnexpectedStatusCode", func(t *testing.T) {
@@ -1121,7 +1120,7 @@ func TestClient_Archive(t *testing.T) {
 		err := client.Archive(context.Background(), walletID)
 
 		require.Error(t, err)
-		assert.True(t, errors.Is(err, ErrArchiveWallet))
-		assert.True(t, errors.Is(err, apierror.ErrUnexpectedStatusCode))
+		require.ErrorIs(t, err, ErrArchiveWallet)
+		assert.ErrorIs(t, err, apierror.ErrUnexpectedStatusCode)
 	})
 }

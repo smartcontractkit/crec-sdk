@@ -36,7 +36,7 @@ func TestClient_WaitForArchived(t *testing.T) {
 					Address:       "0x1234",
 					Status:        apiClient.WatcherStatusArchiving,
 				}
-				require.NoError(t, json.NewEncoder(w).Encode(response))
+				assert.NoError(t, json.NewEncoder(w).Encode(response))
 			} else {
 				w.WriteHeader(http.StatusOK)
 				response := apiClient.Watcher{
@@ -46,7 +46,7 @@ func TestClient_WaitForArchived(t *testing.T) {
 					Address:       "0x1234",
 					Status:        apiClient.WatcherStatusArchived,
 				}
-				require.NoError(t, json.NewEncoder(w).Encode(response))
+				assert.NoError(t, json.NewEncoder(w).Encode(response))
 			}
 		}
 
@@ -74,7 +74,7 @@ func TestClient_WaitForArchived(t *testing.T) {
 				Address:       "0x1234",
 				Status:        apiClient.WatcherStatusArchived,
 			}
-			require.NoError(t, json.NewEncoder(w).Encode(response))
+			assert.NoError(t, json.NewEncoder(w).Encode(response))
 		}
 
 		client, server := setupTestClient(t, handler)
@@ -100,7 +100,7 @@ func TestClient_WaitForArchived(t *testing.T) {
 				Address:       "0x1234",
 				Status:        apiClient.WatcherStatusArchiving,
 			}
-			require.NoError(t, json.NewEncoder(w).Encode(response))
+			assert.NoError(t, json.NewEncoder(w).Encode(response))
 		}
 
 		client, server := setupTestClient(t, handler)
@@ -109,7 +109,7 @@ func TestClient_WaitForArchived(t *testing.T) {
 		err := client.WaitForArchived(context.Background(), channelID, watcherID, 100*time.Millisecond)
 
 		require.Error(t, err)
-		assert.True(t, errors.Is(err, ErrWaitForArchivedTimeout), "Expected ErrWaitForArchivedTimeout, got: %v", err)
+		assert.ErrorIs(t, err, ErrWaitForArchivedTimeout, "Expected ErrWaitForArchivedTimeout, got: %v", err)
 	})
 
 	t.Run("ContextCancellation", func(t *testing.T) {
@@ -127,7 +127,7 @@ func TestClient_WaitForArchived(t *testing.T) {
 				Address:       "0x1234",
 				Status:        apiClient.WatcherStatusArchiving,
 			}
-			require.NoError(t, json.NewEncoder(w).Encode(response))
+			assert.NoError(t, json.NewEncoder(w).Encode(response))
 		}
 
 		client, server := setupTestClient(t, handler)
@@ -143,7 +143,7 @@ func TestClient_WaitForArchived(t *testing.T) {
 		err := client.WaitForArchived(ctx, channelID, watcherID, 5*time.Second)
 
 		require.Error(t, err)
-		assert.True(t, err == context.Canceled || strings.Contains(err.Error(), "context canceled"),
+		assert.True(t, errors.Is(err, context.Canceled) || strings.Contains(err.Error(), "context canceled"),
 			"Expected context cancellation error, got: %v", err)
 	})
 
@@ -162,7 +162,7 @@ func TestClient_WaitForArchived(t *testing.T) {
 				Address:       "0x1234",
 				Status:        apiClient.WatcherStatusActive,
 			}
-			require.NoError(t, json.NewEncoder(w).Encode(response))
+			assert.NoError(t, json.NewEncoder(w).Encode(response))
 		}
 
 		client, server := setupTestClient(t, handler)
@@ -185,7 +185,7 @@ func TestClient_WaitForArchived(t *testing.T) {
 		err := client.WaitForArchived(context.Background(), uuid.Nil, uuid.New(), 5*time.Second)
 
 		require.Error(t, err)
-		assert.True(t, errors.Is(err, ErrChannelIDRequired), "Expected ErrChannelIDRequired, got: %v", err)
+		assert.ErrorIs(t, err, ErrChannelIDRequired, "Expected ErrChannelIDRequired, got: %v", err)
 	})
 
 	t.Run("EmptyWatcherID", func(t *testing.T) {
@@ -199,7 +199,7 @@ func TestClient_WaitForArchived(t *testing.T) {
 		err := client.WaitForArchived(context.Background(), uuid.New(), uuid.Nil, 5*time.Second)
 
 		require.Error(t, err)
-		assert.True(t, errors.Is(err, ErrWatcherIDRequired), "Expected ErrWatcherIDRequired, got: %v", err)
+		assert.ErrorIs(t, err, ErrWatcherIDRequired, "Expected ErrWatcherIDRequired, got: %v", err)
 	})
 
 	t.Run("TransientErrorRetry_EventuallySucceeds", func(t *testing.T) {
@@ -214,7 +214,7 @@ func TestClient_WaitForArchived(t *testing.T) {
 			if attemptCount <= 2 {
 				w.WriteHeader(http.StatusBadGateway)
 				_, writeErr := w.Write([]byte(`{"error": "bad gateway"}`))
-				require.NoError(t, writeErr)
+				assert.NoError(t, writeErr)
 				return
 			}
 
@@ -227,7 +227,7 @@ func TestClient_WaitForArchived(t *testing.T) {
 				Address:       "0x1234",
 				Status:        apiClient.WatcherStatusArchived,
 			}
-			require.NoError(t, json.NewEncoder(w).Encode(response))
+			assert.NoError(t, json.NewEncoder(w).Encode(response))
 		}
 
 		client, server := setupTestClient(t, handler)
@@ -249,7 +249,7 @@ func TestClient_WaitForArchived(t *testing.T) {
 			w.Header().Set("Content-Type", "application/json")
 			w.WriteHeader(http.StatusInternalServerError)
 			_, writeErr := w.Write([]byte(`{"error": "internal server error"}`))
-			require.NoError(t, writeErr)
+			assert.NoError(t, writeErr)
 		}
 
 		client, server := setupTestClient(t, handler)
@@ -258,7 +258,7 @@ func TestClient_WaitForArchived(t *testing.T) {
 		err := client.WaitForArchived(context.Background(), channelID, watcherID, 200*time.Millisecond)
 
 		require.Error(t, err)
-		assert.True(t, errors.Is(err, ErrWaitForArchivedTimeout), "Expected timeout error, got: %v", err)
+		require.ErrorIs(t, err, ErrWaitForArchivedTimeout, "Expected timeout error, got: %v", err)
 		assert.Greater(t, attemptCount, 1, "Should have retried multiple times before timeout")
 	})
 }

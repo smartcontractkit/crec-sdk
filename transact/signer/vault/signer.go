@@ -17,6 +17,7 @@ import (
 	"sync"
 
 	vault "github.com/hashicorp/vault/api"
+
 	"github.com/smartcontractkit/crec-sdk/transact/signer"
 )
 
@@ -107,8 +108,8 @@ func WithRSAPrehashed(prehashed bool) Option {
 
 // NewSigner creates a new Vault Transit signer for the given key.
 // vaultUrl, token, mountPath, and key must all be non-empty.
-func NewSigner(vaultUrl, token, mountPath, key string, opts ...Option) (*Signer, error) {
-	if vaultUrl == "" || token == "" || mountPath == "" || key == "" {
+func NewSigner(vaultURL, token, mountPath, key string, opts ...Option) (*Signer, error) {
+	if vaultURL == "" || token == "" || mountPath == "" || key == "" {
 		return nil, ErrSignerConfigIncomplete
 	}
 
@@ -117,7 +118,7 @@ func NewSigner(vaultUrl, token, mountPath, key string, opts ...Option) (*Signer,
 		return nil, err
 	}
 
-	if err := client.SetAddress(vaultUrl); err != nil {
+	if err := client.SetAddress(vaultURL); err != nil {
 		return nil, fmt.Errorf("failed to set vault address: %w", err)
 	}
 	client.SetToken(token)
@@ -173,7 +174,7 @@ func (s *Signer) Sign(ctx context.Context, hash []byte) ([]byte, error) {
 	// pull the signature from the response
 	sig, ok := resp.Data["signature"].(string)
 	if !ok {
-		return nil, fmt.Errorf("unexpected signature format")
+		return nil, errors.New("unexpected signature format")
 	}
 
 	// split the response into its three parts to strip the "vault:v1:" prefix
@@ -229,7 +230,7 @@ func (s *Signer) Public() (interface{}, error) {
 	// Get the keys map which contains version information
 	keys, ok := resp.Data["keys"].(map[string]interface{})
 	if !ok {
-		return nil, fmt.Errorf("unexpected keys format in vault response")
+		return nil, errors.New("unexpected keys format in vault response")
 	}
 
 	// Get the latest version by finding the maximum version number
@@ -248,22 +249,22 @@ func (s *Signer) Public() (interface{}, error) {
 	}
 
 	var publicKeyPEM string
-	if keyInfoMap, ok := latestKeyInfo.(map[string]interface{}); ok {
+	if keyInfoMap, isMap := latestKeyInfo.(map[string]interface{}); isMap {
 		if pubKey, exists := keyInfoMap["public_key"]; exists {
-			if pubKeyStr, ok := pubKey.(string); ok {
+			if pubKeyStr, isString := pubKey.(string); isString {
 				publicKeyPEM = pubKeyStr
 			}
 		}
 	}
 
 	if publicKeyPEM == "" {
-		return nil, fmt.Errorf("public key not found in vault response")
+		return nil, errors.New("public key not found in vault response")
 	}
 
 	// Parse the PEM-encoded public key
 	block, rest := pem.Decode([]byte(publicKeyPEM))
 	if block == nil {
-		return nil, fmt.Errorf("failed to decode PEM block")
+		return nil, errors.New("failed to decode PEM block")
 	}
 	if len(bytes.TrimSpace(rest)) > 0 {
 		return nil, ErrTrailingGarbageAfterPEM
@@ -272,7 +273,7 @@ func (s *Signer) Public() (interface{}, error) {
 	// Parse the public key based on the key type
 	keyType, ok := resp.Data["type"].(string)
 	if !ok {
-		return nil, fmt.Errorf("key type not found in vault response")
+		return nil, errors.New("key type not found in vault response")
 	}
 
 	switch {
@@ -284,7 +285,7 @@ func (s *Signer) Public() (interface{}, error) {
 		}
 		rsaPubKey, ok := pubKey.(*rsa.PublicKey)
 		if !ok {
-			return nil, fmt.Errorf("key is not an RSA public key")
+			return nil, errors.New("key is not an RSA public key")
 		}
 		return rsaPubKey, nil
 
@@ -296,7 +297,7 @@ func (s *Signer) Public() (interface{}, error) {
 		}
 		ecdsaPubKey, ok := pubKey.(*ecdsa.PublicKey)
 		if !ok {
-			return nil, fmt.Errorf("key is not an ECDSA public key")
+			return nil, errors.New("key is not an ECDSA public key")
 		}
 		return ecdsaPubKey, nil
 
@@ -401,9 +402,9 @@ func (s *Signer) CreateKey(keyName string, keyType KeyType) (*KeyCreationResult,
 }
 
 // CreateKeyInVault creates a new key in Vault Transit without needing an existing signer instance.
-func CreateKeyInVault(vaultUrl, token, mountPath, keyName string, keyType KeyType) (*KeyCreationResult, error) {
+func CreateKeyInVault(vaultURL, token, mountPath, keyName string, keyType KeyType) (*KeyCreationResult, error) {
 	// Create a temporary signer for key creation
-	tempSigner, err := NewSigner(vaultUrl, token, mountPath, "dummy")
+	tempSigner, err := NewSigner(vaultURL, token, mountPath, "dummy")
 	if err != nil {
 		return nil, fmt.Errorf("failed to create vault client: %w", err)
 	}

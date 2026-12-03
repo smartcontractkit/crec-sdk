@@ -3,7 +3,6 @@ package crec_test
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -163,7 +162,7 @@ func TestNewClient(t *testing.T) {
 
 			if tt.wantErr != nil {
 				require.Error(t, err)
-				assert.True(t, errors.Is(err, tt.wantErr), "Expected error %v, got %v", tt.wantErr, err)
+				require.ErrorIs(t, err, tt.wantErr, "Expected error %v, got %v", tt.wantErr, err)
 				assert.Nil(t, client)
 				return
 			}
@@ -253,7 +252,7 @@ func TestClient_ListNetworks(t *testing.T) {
 			assert.Equal(t, "Apikey test-api-key", r.Header.Get("Authorization"))
 			w.Header().Set("Content-Type", "application/json")
 			w.WriteHeader(http.StatusOK)
-			require.NoError(t, json.NewEncoder(w).Encode(apiClient.NetworkList{
+			assert.NoError(t, json.NewEncoder(w).Encode(apiClient.NetworkList{
 				Data: []apiClient.Network{
 					{
 						Id:            networkID,
@@ -295,7 +294,7 @@ func TestClient_ListNetworks(t *testing.T) {
 		require.Error(t, err)
 		assert.Nil(t, networks)
 		assert.False(t, hasMore)
-		assert.True(t, errors.Is(err, crec.ErrListNetworks))
+		assert.ErrorIs(t, err, crec.ErrListNetworks)
 	})
 }
 
@@ -368,7 +367,7 @@ func TestNewClient_EventVerificationConfig(t *testing.T) {
 				if tt.name == "Invalid_DuplicateSigners" {
 					assert.ErrorIs(t, err, events.ErrDuplicateSigner)
 				} else {
-					assert.True(t, errors.Is(err, crec.ErrInvalidEventVerificationConfig))
+					assert.ErrorIs(t, err, crec.ErrInvalidEventVerificationConfig)
 				}
 			}
 		})
@@ -598,7 +597,7 @@ func TestClient_SubClientsIntegration(t *testing.T) {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusOK)
 		_, err := w.Write([]byte(`{"status": "ok"}`))
-		require.NoError(t, err)
+		assert.NoError(t, err)
 	}))
 	defer server.Close()
 
@@ -656,7 +655,7 @@ func TestNewClient_APIKeyHeader(t *testing.T) {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusOK)
 		_, err := w.Write([]byte(`{"data": [], "hasMore": false}`))
-		require.NoError(t, err)
+		assert.NoError(t, err)
 	}))
 	defer server.Close()
 
@@ -724,7 +723,7 @@ func TestNewAPIClient(t *testing.T) {
 
 			if tt.wantErr != nil {
 				require.Error(t, err)
-				assert.True(t, errors.Is(err, tt.wantErr), "Expected error %v, got %v", tt.wantErr, err)
+				require.ErrorIs(t, err, tt.wantErr, "Expected error %v, got %v", tt.wantErr, err)
 				assert.Nil(t, apiClient)
 				return
 			}
@@ -743,7 +742,7 @@ func TestNewAPIClient_APIKeyHeader(t *testing.T) {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusOK)
 		_, err := w.Write([]byte(`{"data": [], "hasMore": false}`))
-		require.NoError(t, err)
+		assert.NoError(t, err)
 	}))
 	defer server.Close()
 
@@ -765,7 +764,7 @@ func TestNewAPIClient_UseWithSubClient(t *testing.T) {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusOK)
 		_, err := w.Write([]byte(`{"data": [], "hasMore": false}`))
-		require.NoError(t, err)
+		assert.NoError(t, err)
 	}))
 	defer server.Close()
 

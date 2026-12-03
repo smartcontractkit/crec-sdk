@@ -141,9 +141,9 @@ func TestBundle_HasEvent_EmptyBundle(t *testing.T) {
 
 func TestBundle_Validate(t *testing.T) {
 	tests := []struct {
-		name       string
-		bundle     *bundle.Bundle
-		wantValid  bool
+		name      string
+		bundle    *bundle.Bundle
+		wantValid bool
 	}{
 		{
 			name:      "valid bundle passes",

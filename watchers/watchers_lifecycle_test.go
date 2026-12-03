@@ -3,7 +3,6 @@ package watchers
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"io"
 	"log/slog"
 	"net/http"
@@ -43,7 +42,7 @@ func TestEndToEnd_WatcherLifecycle(t *testing.T) {
 					Address:       "0x1234",
 					Status:        apiClient.WatcherStatusPending,
 				}
-				require.NoError(t, json.NewEncoder(w).Encode(response))
+				assert.NoError(t, json.NewEncoder(w).Encode(response))
 
 			case r.Method == "GET" && strings.Contains(r.URL.Path, "/watchers/"+watcherID.String()):
 				w.WriteHeader(http.StatusOK)
@@ -62,12 +61,12 @@ func TestEndToEnd_WatcherLifecycle(t *testing.T) {
 					Address:       "0x1234",
 					Status:        status,
 				}
-				require.NoError(t, json.NewEncoder(w).Encode(response))
+				assert.NoError(t, json.NewEncoder(w).Encode(response))
 
 			case r.Method == "PATCH" && strings.Contains(r.URL.Path, "/watchers/"+watcherID.String()):
 				body, _ := io.ReadAll(r.Body)
 				var updateReq apiClient.UpdateWatcher
-				require.NoError(t, json.Unmarshal(body, &updateReq))
+				assert.NoError(t, json.Unmarshal(body, &updateReq))
 
 				if updateReq.Status != nil && *updateReq.Status == apiClient.WatcherStatusArchived {
 					w.WriteHeader(http.StatusOK)
@@ -78,7 +77,7 @@ func TestEndToEnd_WatcherLifecycle(t *testing.T) {
 						Address:       "0x1234",
 						Status:        apiClient.WatcherStatusArchived,
 					}
-					require.NoError(t, json.NewEncoder(w).Encode(response))
+					assert.NoError(t, json.NewEncoder(w).Encode(response))
 				} else {
 					w.WriteHeader(http.StatusOK)
 					response := apiClient.Watcher{
@@ -88,7 +87,7 @@ func TestEndToEnd_WatcherLifecycle(t *testing.T) {
 						Address:       "0x1234",
 						Status:        apiClient.WatcherStatusActive,
 					}
-					require.NoError(t, json.NewEncoder(w).Encode(response))
+					assert.NoError(t, json.NewEncoder(w).Encode(response))
 				}
 
 			default:
@@ -160,7 +159,7 @@ func TestEndToEnd_WatcherLifecycle(t *testing.T) {
 					Address:       "0x5678",
 					Status:        apiClient.WatcherStatusPending,
 				}
-				require.NoError(t, json.NewEncoder(w).Encode(response))
+				assert.NoError(t, json.NewEncoder(w).Encode(response))
 
 			case r.Method == "GET" && strings.Contains(r.URL.Path, "/watchers/"+watcherID.String()):
 				w.WriteHeader(http.StatusOK)
@@ -171,7 +170,7 @@ func TestEndToEnd_WatcherLifecycle(t *testing.T) {
 					Address:       "0x5678",
 					Status:        apiClient.WatcherStatusActive,
 				}
-				require.NoError(t, json.NewEncoder(w).Encode(response))
+				assert.NoError(t, json.NewEncoder(w).Encode(response))
 
 			case r.Method == "GET" && strings.Contains(r.URL.Path, "/channels/"+channelID.String()+"/watchers") && !strings.Contains(r.URL.Path, "/watchers/"+watcherID.String()):
 				w.WriteHeader(http.StatusOK)
@@ -190,7 +189,7 @@ func TestEndToEnd_WatcherLifecycle(t *testing.T) {
 					},
 					HasMore: false,
 				}
-				require.NoError(t, json.NewEncoder(w).Encode(response))
+				assert.NoError(t, json.NewEncoder(w).Encode(response))
 
 			case r.Method == "PATCH" && strings.Contains(r.URL.Path, "/watchers/"+watcherID.String()):
 				w.WriteHeader(http.StatusAccepted)
@@ -201,7 +200,7 @@ func TestEndToEnd_WatcherLifecycle(t *testing.T) {
 					Address:       "0x5678",
 					Status:        apiClient.WatcherStatusArchiving,
 				}
-				require.NoError(t, json.NewEncoder(w).Encode(response))
+				assert.NoError(t, json.NewEncoder(w).Encode(response))
 
 			default:
 				t.Fatalf("Unexpected request: %s %s", r.Method, r.URL.Path)
@@ -262,7 +261,7 @@ func TestEndToEnd_ErrorScenarios(t *testing.T) {
 			if r.Method == "POST" {
 				w.WriteHeader(http.StatusBadRequest)
 				_, writeErr := w.Write([]byte(`{"error": "invalid chain selector"}`))
-				require.NoError(t, writeErr)
+				assert.NoError(t, writeErr)
 			}
 		}
 
@@ -281,7 +280,7 @@ func TestEndToEnd_ErrorScenarios(t *testing.T) {
 		}
 		_, err := client.CreateWithService(ctx, channelID, createInput)
 		require.Error(t, err)
-		assert.True(t, errors.Is(err, ErrChainSelectorRequired), "Expected ErrChainSelectorRequired, got: %v", err)
+		assert.ErrorIs(t, err, ErrChainSelectorRequired, "Expected ErrChainSelectorRequired, got: %v", err)
 	})
 
 	t.Run("CreateSucceeds_ButFailsToDeploy", func(t *testing.T) {
@@ -302,7 +301,7 @@ func TestEndToEnd_ErrorScenarios(t *testing.T) {
 					Address:       "0x1234",
 					Status:        apiClient.WatcherStatusPending,
 				}
-				require.NoError(t, json.NewEncoder(w).Encode(response))
+				assert.NoError(t, json.NewEncoder(w).Encode(response))
 			case "GET":
 				// Watcher failed to deploy
 				w.WriteHeader(http.StatusOK)
@@ -313,7 +312,7 @@ func TestEndToEnd_ErrorScenarios(t *testing.T) {
 					Address:       "0x1234",
 					Status:        apiClient.WatcherStatusFailed,
 				}
-				require.NoError(t, json.NewEncoder(w).Encode(response))
+				assert.NoError(t, json.NewEncoder(w).Encode(response))
 			}
 		}
 
@@ -336,7 +335,7 @@ func TestEndToEnd_ErrorScenarios(t *testing.T) {
 		// Wait for active - should fail because watcher deployment failed
 		_, err = client.WaitForActive(ctx, channelID, created.WatcherId, 5*time.Second)
 		require.Error(t, err)
-		assert.True(t, errors.Is(err, ErrWatcherDeploymentFailed), "Expected ErrWatcherDeploymentFailed, got: %v", err)
+		assert.ErrorIs(t, err, ErrWatcherDeploymentFailed, "Expected ErrWatcherDeploymentFailed, got: %v", err)
 	})
 
 	t.Run("WatcherIsArchived_WhileWaitingForActive", func(t *testing.T) {
@@ -358,7 +357,7 @@ func TestEndToEnd_ErrorScenarios(t *testing.T) {
 					Address:       "0x1234",
 					Status:        apiClient.WatcherStatusPending,
 				}
-				require.NoError(t, json.NewEncoder(w).Encode(response))
+				assert.NoError(t, json.NewEncoder(w).Encode(response))
 			case "GET":
 				getCallCount++
 				if getCallCount == 1 {
@@ -370,7 +369,7 @@ func TestEndToEnd_ErrorScenarios(t *testing.T) {
 						Address:       "0x1234",
 						Status:        apiClient.WatcherStatusPending,
 					}
-					require.NoError(t, json.NewEncoder(w).Encode(response))
+					assert.NoError(t, json.NewEncoder(w).Encode(response))
 				} else {
 					w.WriteHeader(http.StatusOK)
 					response := apiClient.Watcher{
@@ -380,7 +379,7 @@ func TestEndToEnd_ErrorScenarios(t *testing.T) {
 						Address:       "0x1234",
 						Status:        apiClient.WatcherStatusArchived,
 					}
-					require.NoError(t, json.NewEncoder(w).Encode(response))
+					assert.NoError(t, json.NewEncoder(w).Encode(response))
 				}
 			}
 		}
@@ -421,7 +420,7 @@ func TestEndToEnd_ErrorScenarios(t *testing.T) {
 
 		_, err = client.WaitForActive(ctx, channelID, created.WatcherId, 5*time.Second)
 		require.Error(t, err)
-		assert.True(t, errors.Is(err, ErrWatcherAlreadyArchived), "Expected ErrWatcherAlreadyArchived, got: %v", err)
+		assert.ErrorIs(t, err, ErrWatcherAlreadyArchived, "Expected ErrWatcherAlreadyArchived, got: %v", err)
 	})
 
 	t.Run("UpdateNonExistentWatcher", func(t *testing.T) {
@@ -433,7 +432,7 @@ func TestEndToEnd_ErrorScenarios(t *testing.T) {
 				w.Header().Set("Content-Type", "application/json")
 				w.WriteHeader(http.StatusNotFound)
 				_, writeErr := w.Write([]byte(`{"type":"NOT_FOUND","code":"WATCHER_NOT_FOUND","message":"watcher not found"}`))
-				require.NoError(t, writeErr)
+				assert.NoError(t, writeErr)
 			}
 		}
 
@@ -448,7 +447,7 @@ func TestEndToEnd_ErrorScenarios(t *testing.T) {
 		}
 		_, err := client.Update(ctx, channelID, watcherID, updateInput)
 		require.Error(t, err)
-		assert.True(t, errors.Is(err, ErrWatcherNotFound), "Expected ErrWatcherNotFound, got: %v", err)
+		assert.ErrorIs(t, err, ErrWatcherNotFound, "Expected ErrWatcherNotFound, got: %v", err)
 	})
 
 	t.Run("ArchiveDuringWaitForArchived_CompletesSuccessfully", func(t *testing.T) {
@@ -471,7 +470,7 @@ func TestEndToEnd_ErrorScenarios(t *testing.T) {
 					Address:       "0x1234",
 					Status:        apiClient.WatcherStatusArchiving,
 				}
-				require.NoError(t, json.NewEncoder(w).Encode(response))
+				assert.NoError(t, json.NewEncoder(w).Encode(response))
 			} else if r.Method == "GET" {
 				getCallCount++
 				name := "test-watcher"
@@ -484,7 +483,7 @@ func TestEndToEnd_ErrorScenarios(t *testing.T) {
 						Address:       "0x1234",
 						Status:        apiClient.WatcherStatusArchiving,
 					}
-					require.NoError(t, json.NewEncoder(w).Encode(response))
+					assert.NoError(t, json.NewEncoder(w).Encode(response))
 				} else {
 					w.WriteHeader(http.StatusOK)
 					response := apiClient.Watcher{
@@ -494,7 +493,7 @@ func TestEndToEnd_ErrorScenarios(t *testing.T) {
 						Address:       "0x1234",
 						Status:        apiClient.WatcherStatusArchived,
 					}
-					require.NoError(t, json.NewEncoder(w).Encode(response))
+					assert.NoError(t, json.NewEncoder(w).Encode(response))
 				}
 			}
 		}
@@ -551,7 +550,7 @@ func TestEndToEnd_Filtering(t *testing.T) {
 				},
 				HasMore: false,
 			}
-			require.NoError(t, json.NewEncoder(w).Encode(response))
+			assert.NoError(t, json.NewEncoder(w).Encode(response))
 		}
 
 		client, server := setupTestClient(t, handler)
@@ -619,7 +618,7 @@ func TestEndToEnd_Filtering(t *testing.T) {
 				Data:    watchers,
 				HasMore: hasMore,
 			}
-			require.NoError(t, json.NewEncoder(w).Encode(response))
+			assert.NoError(t, json.NewEncoder(w).Encode(response))
 		}
 
 		client, server := setupTestClient(t, handler)
