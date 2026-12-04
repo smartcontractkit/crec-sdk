@@ -252,13 +252,11 @@ func (c *Client) UpgradeWallet(
 			Deadline:          deadlineUnix,
 			Signature:         "0x" + common.Bytes2Hex(authSig),
 		},
-		Operation: apiClient.CreateOperation{
-			Address:           wallet.Address,
-			ChainSelector:     wallet.ChainSelector,
+		Operation: apiClient.SignedAdminOperation{
 			Deadline:          deadlineUnix,
-			Signature:         &opSigHex,
+			Signature:         opSigHex,
 			WalletOperationId: operationOpID.String(),
-			Transactions: []apiClient.TransactionRequest{{
+			Transactions: []apiClient.AdminTransactionRequest{{
 				To:    wallet.Address,
 				Value: "0",
 				Data:  "0x" + common.Bytes2Hex(calldata),
@@ -469,13 +467,11 @@ func (c *Client) SubmitAdminOperation(
 			Deadline:          deadlineUnix,
 			Signature:         "0x" + common.Bytes2Hex(authSig),
 		},
-		Operation: apiClient.CreateOperation{
-			Address:           wallet.Address,
-			ChainSelector:     wallet.ChainSelector,
+		Operation: apiClient.SignedAdminOperation{
 			Deadline:          deadlineUnix,
-			Signature:         &opSigHex,
+			Signature:         opSigHex,
 			WalletOperationId: operationOpID.String(),
-			Transactions: []apiClient.TransactionRequest{{
+			Transactions: []apiClient.AdminTransactionRequest{{
 				To:    wallet.Address,
 				Value: "0",
 				Data:  "0x" + common.Bytes2Hex(calldata),

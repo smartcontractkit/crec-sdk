@@ -1002,18 +1002,17 @@ func deploymentOn(version *stdserver.WalletTypeVersion, chainSelector string) *s
 	return nil
 }
 
-// validateRelayShape mirrors courier's submission checks: the operation names
-// the wallet on its chain and carries exactly one zero-value self-call, its
-// deadline is the authorization's (non-zero), and the two wallet_operation_id
-// namespaces differ. Returns the rejection message, or "".
-func validateRelayShape(wallet stdserver.Wallet, operation stdserver.CreateOperation, auth stdserver.AdminAuthorization, kind string) string {
+// validateRelayShape mirrors courier's submission checks: the operation carries
+// exactly one zero-value self-call on the wallet the path names, its deadline is
+// the authorization's (non-zero), and the two wallet_operation_id namespaces
+// differ. Chain and address come from the path, so the body cannot contradict them.
+// Returns the rejection message, or "".
+func validateRelayShape(wallet stdserver.Wallet, operation stdserver.SignedAdminOperation, auth stdserver.AdminAuthorization, kind string) string {
 	switch {
-	case operation.ChainSelector != wallet.ChainSelector || !strings.EqualFold(operation.Address, wallet.Address):
-		return "operation chain_selector and address must name the wallet"
 	case len(operation.Transactions) != 1:
 		return fmt.Sprintf("an %s operation carries exactly one transaction", kind)
 	case !strings.EqualFold(operation.Transactions[0].To, wallet.Address):
-		return fmt.Sprintf("the %s transaction must target the wallet itself", kind)
+		return "the operation's transaction must target the wallet the path names"
 	case !isZeroValue(operation.Transactions[0].Value):
 		return fmt.Sprintf("the %s transaction must carry no value", kind)
 	case auth.Deadline <= 0:
@@ -1022,7 +1021,7 @@ func validateRelayShape(wallet stdserver.Wallet, operation stdserver.CreateOpera
 		return "operation deadline must equal the authorization deadline"
 	case operation.WalletOperationId == auth.WalletOperationId:
 		return "authorization wallet_operation_id must differ from the operation's"
-	case operation.Signature == nil || strings.TrimSpace(*operation.Signature) == "":
+	case strings.TrimSpace(operation.Signature) == "":
 		return fmt.Sprintf("an %s operation must be signed", kind)
 	case strings.TrimSpace(auth.Signature) == "":
 		return "authorization signature is required"

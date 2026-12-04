@@ -56,7 +56,7 @@ type CreateUpgradeInput struct {
 	TargetVersion         string
 	ImplementationAddress string
 	Authorization         apiClient.AdminAuthorization
-	Operation             apiClient.CreateOperation
+	Operation             apiClient.SignedAdminOperation
 }
 
 // validateRelayConstraints checks the submission-shape rules courier enforces:
@@ -64,7 +64,7 @@ type CreateUpgradeInput struct {
 // authorization's, with distinct wallet_operation_id namespaces.
 func validateRelayConstraints(
 	authorization apiClient.AdminAuthorization,
-	operation apiClient.CreateOperation,
+	operation apiClient.SignedAdminOperation,
 ) error {
 	if authorization.Deadline <= 0 {
 		return ErrAuthorizationDeadline
@@ -81,7 +81,7 @@ func validateRelayConstraints(
 	if authorization.WalletOperationId == operation.WalletOperationId {
 		return ErrOperationIDCollision
 	}
-	if operation.Signature == nil || *operation.Signature == "" {
+	if operation.Signature == "" {
 		return ErrOperationSignatureRequired
 	}
 	if len(operation.Transactions) != 1 {

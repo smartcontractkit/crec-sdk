@@ -2,6 +2,7 @@ package wallets
 
 import (
 	"context"
+	"slices"
 	"testing"
 	"time"
 
@@ -136,6 +137,13 @@ func TestClient_CreateUpgrade(t *testing.T) {
 		t.Run("NoTransactions", func(t *testing.T) {
 			input := base
 			input.Operation.Transactions = nil
+			_, err := env.client.CreateUpgrade(context.Background(), wallet.WalletId, input)
+			require.ErrorIs(t, err, ErrSingleTransactionRequired)
+		})
+
+		t.Run("TooManyTransactions", func(t *testing.T) {
+			input := base
+			input.Operation.Transactions = append(slices.Clone(base.Operation.Transactions), base.Operation.Transactions[0])
 			_, err := env.client.CreateUpgrade(context.Background(), wallet.WalletId, input)
 			require.ErrorIs(t, err, ErrSingleTransactionRequired)
 		})

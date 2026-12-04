@@ -28,7 +28,7 @@ type CreateAdminOperationInput struct {
 	Capability    string
 	Arguments     map[string]any
 	Authorization apiClient.AdminAuthorization
-	Operation     apiClient.CreateOperation
+	Operation     apiClient.SignedAdminOperation
 }
 
 // CreateAdminOperation submits a signed administrative wallet operation. The
