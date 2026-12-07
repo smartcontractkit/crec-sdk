@@ -12,23 +12,23 @@ import (
 
 // Sentinel errors for numeric parsing.
 var (
-	ErrEmptyString                 = errors.New("empty string")
-	ErrEmptyMantissa               = errors.New("empty mantissa")
-	ErrEmptyExponent               = errors.New("empty exponent")
-	ErrInvalidExponent             = errors.New("invalid exponent")
-	ErrExponentOutOfRange          = errors.New("exponent out of allowed range")
-	ErrInvalidMantissaNoDigits     = errors.New("invalid mantissa: no digits")
-	ErrInvalidMantissa            = errors.New("invalid mantissa")
-	ErrInvalidNumberFormat         = errors.New("invalid number format")
-	ErrInvalidDecimalNoDigits      = errors.New("invalid decimal: no digits")
-	ErrNonZeroFractionalPart       = errors.New("non-zero fractional part cannot be converted to integer")
-	ErrInvalidIntegerPart          = errors.New("invalid integer part")
-	ErrUnableParse                 = errors.New("unable to parse")
-	ErrNegativeUint64              = errors.New("negative value not allowed for uint64")
-	ErrUint64TooLarge              = errors.New("value too large for uint64")
-	ErrUint32OutOfRange            = errors.New("value out of range for uint32")
-	ErrUint16OutOfRange            = errors.New("value out of range for uint16")
-	ErrUint8OutOfRange             = errors.New("value out of range for uint8")
+	ErrEmptyString             = errors.New("empty string")
+	ErrEmptyMantissa           = errors.New("empty mantissa")
+	ErrEmptyExponent           = errors.New("empty exponent")
+	ErrInvalidExponent         = errors.New("invalid exponent")
+	ErrExponentOutOfRange      = errors.New("exponent out of allowed range")
+	ErrInvalidMantissaNoDigits = errors.New("invalid mantissa: no digits")
+	ErrInvalidMantissa         = errors.New("invalid mantissa")
+	ErrInvalidNumberFormat     = errors.New("invalid number format")
+	ErrInvalidDecimalNoDigits  = errors.New("invalid decimal: no digits")
+	ErrNonZeroFractionalPart   = errors.New("non-zero fractional part cannot be converted to integer")
+	ErrInvalidIntegerPart      = errors.New("invalid integer part")
+	ErrUnableParse             = errors.New("unable to parse")
+	ErrNegativeUint64          = errors.New("negative value not allowed for uint64")
+	ErrUint64TooLarge          = errors.New("value too large for uint64")
+	ErrUint32OutOfRange        = errors.New("value out of range for uint32")
+	ErrUint16OutOfRange        = errors.New("value out of range for uint16")
+	ErrUint8OutOfRange         = errors.New("value out of range for uint8")
 )
 
 // ScientificNotationToBigInt converts scientific notation strings to big.Int.
@@ -200,7 +200,7 @@ func ScientificNotationToUint32(value string) (uint32, error) {
 		return 0, fmt.Errorf("%w: %s", ErrUint32OutOfRange, value)
 	}
 
-	return uint32(bigIntResult.Uint64()), nil
+	return uint32(bigIntResult.Uint64()), nil //nolint:gosec // G115: range checked above
 }
 
 // ScientificNotationToUint16 converts scientific notation strings to uint16.
@@ -223,7 +223,7 @@ func ScientificNotationToUint16(value string) (uint16, error) {
 		return 0, fmt.Errorf("%w: %s", ErrUint16OutOfRange, value)
 	}
 
-	return uint16(bigIntResult.Uint64()), nil
+	return uint16(bigIntResult.Uint64()), nil //nolint:gosec // G115: range checked above
 }
 
 // ScientificNotationToUint8 converts scientific notation strings to uint8.
@@ -246,5 +246,5 @@ func ScientificNotationToUint8(value string) (uint8, error) {
 		return 0, fmt.Errorf("%w: %s", ErrUint8OutOfRange, value)
 	}
 
-	return uint8(bigIntResult.Uint64()), nil
+	return uint8(bigIntResult.Uint64()), nil //nolint:gosec // G115: range checked above
 }

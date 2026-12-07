@@ -11,6 +11,7 @@ import (
 
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/google/uuid"
+
 	apiClient "github.com/smartcontractkit/crec-api-go/client"
 
 	"github.com/smartcontractkit/crec-sdk/apierror"
@@ -489,7 +490,7 @@ func (c *Client) SendDraftOperation(
 	for i, tx := range op.Transactions {
 		var preview *DraftTransactionPreview
 		if txPreviews != nil {
-			preview = txPreviews[i]
+			preview = txPreviews[i] //nolint:gosec // G602: length matched against op.Transactions above
 		}
 		draftTxs = append(draftTxs, DraftTransactionRequest{
 			To:      tx.To.String(),

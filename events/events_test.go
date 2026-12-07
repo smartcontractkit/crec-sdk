@@ -68,7 +68,6 @@ func TestClient_ListEvents(t *testing.T) {
 	channelID := uuid.New()
 
 	t.Run("Success", func(t *testing.T) {
-
 		events := createTestEventsWithKeys(t, 3, privKeys)
 		handler := func(w http.ResponseWriter, r *http.Request) {
 			assert.Equal(t, "/channels/"+channelID.String()+"/events", r.URL.Path)
@@ -80,7 +79,7 @@ func TestClient_ListEvents(t *testing.T) {
 				Events:  events,
 				HasMore: false,
 			}
-			require.NoError(t, json.NewEncoder(w).Encode(response))
+			assert.NoError(t, json.NewEncoder(w).Encode(response))
 		}
 		c, server := setupTestClient(t, handler, func(opts *Options) {
 			opts.MinRequiredSignatures = 2
@@ -114,7 +113,7 @@ func TestClient_ListEvents(t *testing.T) {
 				Events:  events,
 				HasMore: false,
 			}
-			require.NoError(t, json.NewEncoder(w).Encode(response))
+			assert.NoError(t, json.NewEncoder(w).Encode(response))
 		}
 		c, server := setupTestClient(t, handler)
 		defer server.Close()
@@ -142,7 +141,7 @@ func TestClient_ListEvents(t *testing.T) {
 		handler := func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Content-Type", "application/json")
 			w.WriteHeader(http.StatusNotFound)
-			require.NoError(t, json.NewEncoder(w).Encode(map[string]string{
+			assert.NoError(t, json.NewEncoder(w).Encode(map[string]string{
 				"message": "channel with ID " + channelID.String() + " not found",
 				"type":    "NOT_FOUND",
 				"code":    "CHANNEL_NOT_FOUND",
@@ -167,7 +166,7 @@ func TestClient_ListEvents(t *testing.T) {
 		_, _, err := c.Poll(context.Background(), channelID, nil)
 		require.Error(t, err)
 		// nil response checked
-		assert.ErrorIs(t, err, ErrPollEvents)
+		require.ErrorIs(t, err, ErrPollEvents)
 		assert.ErrorIs(t, err, apierror.ErrUnexpectedStatusCode)
 	})
 
@@ -199,7 +198,7 @@ func TestClient_ListEvents(t *testing.T) {
 				Events:  events,
 				HasMore: true,
 			}
-			require.NoError(t, json.NewEncoder(w).Encode(response))
+			assert.NoError(t, json.NewEncoder(w).Encode(response))
 		}
 
 		c, server := setupTestClient(t, handler)
@@ -231,7 +230,7 @@ func TestClient_SearchEvents(t *testing.T) {
 				Events:  events,
 				HasMore: false,
 			}
-			require.NoError(t, json.NewEncoder(w).Encode(response))
+			assert.NoError(t, json.NewEncoder(w).Encode(response))
 		}
 		c, server := setupTestClient(t, handler, func(opts *Options) {
 			opts.MinRequiredSignatures = 2
@@ -292,7 +291,7 @@ func TestClient_SearchEvents(t *testing.T) {
 				Events:  events,
 				HasMore: true,
 			}
-			require.NoError(t, json.NewEncoder(w).Encode(response))
+			assert.NoError(t, json.NewEncoder(w).Encode(response))
 		}
 		c, server := setupTestClient(t, handler)
 		defer server.Close()
@@ -336,7 +335,7 @@ func TestClient_SearchEvents(t *testing.T) {
 				Events:  events,
 				HasMore: false,
 			}
-			require.NoError(t, json.NewEncoder(w).Encode(response))
+			assert.NoError(t, json.NewEncoder(w).Encode(response))
 		}
 		c, server := setupTestClient(t, handler)
 		defer server.Close()
@@ -364,7 +363,7 @@ func TestClient_SearchEvents(t *testing.T) {
 				Events:  events,
 				HasMore: false,
 			}
-			require.NoError(t, json.NewEncoder(w).Encode(response))
+			assert.NoError(t, json.NewEncoder(w).Encode(response))
 		}
 		c, server := setupTestClient(t, handler)
 		defer server.Close()
@@ -389,7 +388,7 @@ func TestClient_SearchEvents(t *testing.T) {
 		handler := func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Content-Type", "application/json")
 			w.WriteHeader(http.StatusNotFound)
-			require.NoError(t, json.NewEncoder(w).Encode(map[string]string{
+			assert.NoError(t, json.NewEncoder(w).Encode(map[string]string{
 				"message": "channel with ID " + channelID.String() + " not found",
 				"type":    "NOT_FOUND",
 				"code":    "CHANNEL_NOT_FOUND",
@@ -411,14 +410,14 @@ func TestClient_SearchEvents(t *testing.T) {
 				Type:    "Bad request",
 				Message: "Invalid parameter combination",
 			}
-			require.NoError(t, json.NewEncoder(w).Encode(response))
+			assert.NoError(t, json.NewEncoder(w).Encode(response))
 		}
 		c, server := setupTestClient(t, handler)
 		defer server.Close()
 
 		_, _, err := c.SearchEvents(context.Background(), channelID, nil)
 		require.Error(t, err)
-		assert.ErrorIs(t, err, ErrSearchEvents)
+		require.ErrorIs(t, err, ErrSearchEvents)
 		assert.ErrorIs(t, err, ErrBadRequest)
 	})
 
@@ -432,7 +431,7 @@ func TestClient_SearchEvents(t *testing.T) {
 
 		_, _, err := c.SearchEvents(context.Background(), channelID, nil)
 		require.Error(t, err)
-		assert.ErrorIs(t, err, ErrSearchEvents)
+		require.ErrorIs(t, err, ErrSearchEvents)
 		assert.ErrorIs(t, err, ErrBadRequest)
 	})
 
@@ -445,7 +444,7 @@ func TestClient_SearchEvents(t *testing.T) {
 
 		_, _, err := c.SearchEvents(context.Background(), channelID, nil)
 		require.Error(t, err)
-		assert.ErrorIs(t, err, ErrSearchEvents)
+		require.ErrorIs(t, err, ErrSearchEvents)
 		assert.ErrorIs(t, err, apierror.ErrUnexpectedStatusCode)
 	})
 
@@ -477,7 +476,7 @@ func TestClient_SearchEvents(t *testing.T) {
 				Events:  events,
 				HasMore: true,
 			}
-			require.NoError(t, json.NewEncoder(w).Encode(response))
+			assert.NoError(t, json.NewEncoder(w).Encode(response))
 		}
 
 		c, server := setupTestClient(t, handler)
@@ -522,7 +521,7 @@ func TestClient_EventHash(t *testing.T) {
 		assert.NotEqual(t, common.Hash{}, hash)
 
 		// Verify the hash is 32 bytes (256 bits)
-		assert.Equal(t, 32, len(hash.Bytes()))
+		assert.Len(t, hash.Bytes(), 32)
 	})
 
 	t.Run("DeterministicHash", func(t *testing.T) {
@@ -582,7 +581,7 @@ func TestClient_OperationStatusHash(t *testing.T) {
 		assert.NotEqual(t, common.Hash{}, hash)
 
 		// Verify the hash is 32 bytes (256 bits)
-		assert.Equal(t, 32, len(hash.Bytes()))
+		assert.Len(t, hash.Bytes(), 32)
 	})
 
 	t.Run("DeterministicHash", func(t *testing.T) {
@@ -784,8 +783,8 @@ func TestClient_Verify(t *testing.T) {
 		ok, err := c.VerifyWithOrgID(event, "wrong-org-id")
 		require.Error(t, err)
 		assert.False(t, ok)
-		assert.ErrorIs(t, err, ErrVerifyEvent)
-		assert.ErrorIs(t, err, ErrWorkflowOwnerMismatch)
+		require.ErrorIs(t, err, ErrVerifyEvent)
+		require.ErrorIs(t, err, ErrWorkflowOwnerMismatch)
 		assert.NotErrorIs(t, err, ErrInvalidEventHash)
 	})
 }
@@ -820,8 +819,8 @@ func TestClient_Verify_SecondDON(t *testing.T) {
 		ok, err := defaultClient.VerifyWithOrgID(event, testOrgID)
 		require.Error(t, err)
 		assert.False(t, ok)
-		assert.ErrorIs(t, err, ErrVerifyEvent)
-		assert.ErrorIs(t, err, ErrWorkflowOwnerMismatch)
+		require.ErrorIs(t, err, ErrVerifyEvent)
+		require.ErrorIs(t, err, ErrWorkflowOwnerMismatch)
 		assert.NotErrorIs(t, err, ErrInvalidEventHash)
 	})
 }
@@ -903,8 +902,8 @@ func TestClient_VerifyWithWorkflowOwner(t *testing.T) {
 		ok, err := c.VerifyWithWorkflowOwner(event, testWorkflowOwner)
 		require.Error(t, err)
 		assert.False(t, ok)
-		assert.ErrorIs(t, err, ErrVerifyEvent)
-		assert.ErrorIs(t, err, ErrInsufficientValidSignatures)
+		require.ErrorIs(t, err, ErrVerifyEvent)
+		require.ErrorIs(t, err, ErrInsufficientValidSignatures)
 		assert.Contains(t, err.Error(), "2 valid of 3 required (0 recovered from unknown signers)")
 	})
 
@@ -922,8 +921,8 @@ func TestClient_VerifyWithWorkflowOwner(t *testing.T) {
 		ok, err := c.VerifyWithWorkflowOwner(event, testWorkflowOwner)
 		require.Error(t, err)
 		assert.False(t, ok)
-		assert.ErrorIs(t, err, ErrVerifyEvent)
-		assert.ErrorIs(t, err, ErrInsufficientValidSignatures)
+		require.ErrorIs(t, err, ErrVerifyEvent)
+		require.ErrorIs(t, err, ErrInsufficientValidSignatures)
 		assert.Contains(t, err.Error(), "0 valid of 2 required (2 recovered from unknown signers)")
 	})
 
@@ -945,8 +944,8 @@ func TestClient_VerifyWithWorkflowOwner(t *testing.T) {
 		ok, err := c.VerifyWithWorkflowOwner(event, testWorkflowOwner)
 		require.Error(t, err)
 		assert.False(t, ok)
-		assert.ErrorIs(t, err, ErrVerifyEvent)
-		assert.ErrorIs(t, err, ErrInsufficientValidSignatures)
+		require.ErrorIs(t, err, ErrVerifyEvent)
+		require.ErrorIs(t, err, ErrInsufficientValidSignatures)
 		assert.Contains(t, err.Error(), "2 valid of 3 required (2 recovered from unknown signers)")
 	})
 
@@ -977,8 +976,8 @@ func TestClient_VerifyWithWorkflowOwner(t *testing.T) {
 		ok, err := c.VerifyWithWorkflowOwner(event, testWorkflowOwner)
 		require.Error(t, err)
 		assert.False(t, ok)
-		assert.ErrorIs(t, err, ErrVerifyEvent)
-		assert.ErrorIs(t, err, ErrInsufficientValidSignatures)
+		require.ErrorIs(t, err, ErrVerifyEvent)
+		require.ErrorIs(t, err, ErrInsufficientValidSignatures)
 		assert.Contains(t, err.Error(), "2 valid of 3 required (1 recovered from unknown signers)")
 	})
 
@@ -1001,7 +1000,7 @@ func TestClient_VerifyWithWorkflowOwner(t *testing.T) {
 		ok, err := c.VerifyWithWorkflowOwner(event, testWorkflowOwner)
 		require.Error(t, err)
 		assert.False(t, ok)
-		assert.ErrorIs(t, err, ErrVerifyEvent)
+		require.ErrorIs(t, err, ErrVerifyEvent)
 		assert.ErrorIs(t, err, ErrNoOCRProofs)
 	})
 
@@ -1095,8 +1094,8 @@ func TestClient_VerifyWithWorkflowOwner(t *testing.T) {
 		ok, err := c.VerifyWithWorkflowOwner(event, testWorkflowOwner)
 		require.Error(t, err)
 		assert.False(t, ok)
-		assert.ErrorIs(t, err, ErrVerifyEvent)
-		assert.ErrorIs(t, err, ErrWorkflowOwnerMismatch)
+		require.ErrorIs(t, err, ErrVerifyEvent)
+		require.ErrorIs(t, err, ErrWorkflowOwnerMismatch)
 		assert.NotErrorIs(t, err, ErrInvalidEventHash)
 	})
 
@@ -1152,8 +1151,8 @@ func TestClient_VerifyWithWorkflowOwner(t *testing.T) {
 		ok, err := c.VerifyWithWorkflowOwner(event, testWorkflowOwner)
 		require.Error(t, err)
 		assert.False(t, ok)
-		assert.ErrorIs(t, err, ErrVerifyEvent)
-		assert.ErrorIs(t, err, ErrInvalidEventHash)
+		require.ErrorIs(t, err, ErrVerifyEvent)
+		require.ErrorIs(t, err, ErrInvalidEventHash)
 		assert.NotErrorIs(t, err, ErrWorkflowOwnerMismatch)
 	})
 
@@ -1208,7 +1207,7 @@ func TestClient_VerifyWithWorkflowOwner(t *testing.T) {
 		ok, err := c.VerifyWithWorkflowOwner(event, testWorkflowOwner)
 		require.Error(t, err)
 		assert.False(t, ok)
-		assert.ErrorIs(t, err, ErrVerifyEvent)
+		require.ErrorIs(t, err, ErrVerifyEvent)
 		assert.ErrorIs(t, err, ErrMultipleOCRProofs)
 	})
 
@@ -1519,8 +1518,8 @@ func TestClient_VerifyOperationStatus(t *testing.T) {
 		ok, err := c.VerifyOperationStatusWithOrgID(event, "wrong-org-id")
 		require.Error(t, err)
 		assert.False(t, ok)
-		assert.ErrorIs(t, err, ErrVerifyEvent)
-		assert.ErrorIs(t, err, ErrWorkflowOwnerMismatch)
+		require.ErrorIs(t, err, ErrVerifyEvent)
+		require.ErrorIs(t, err, ErrWorkflowOwnerMismatch)
 		assert.NotErrorIs(t, err, ErrInvalidEventHash)
 	})
 }
@@ -1602,8 +1601,8 @@ func TestClient_VerifyOperationStatusWithWorkflowOwner(t *testing.T) {
 		ok, err := c.VerifyOperationStatusWithWorkflowOwner(event, testWorkflowOwner)
 		require.Error(t, err)
 		assert.False(t, ok)
-		assert.ErrorIs(t, err, ErrVerifyEvent)
-		assert.ErrorIs(t, err, ErrInsufficientValidSignatures)
+		require.ErrorIs(t, err, ErrVerifyEvent)
+		require.ErrorIs(t, err, ErrInsufficientValidSignatures)
 		assert.Contains(t, err.Error(), "2 valid of 3 required (0 recovered from unknown signers)")
 	})
 
@@ -1621,8 +1620,8 @@ func TestClient_VerifyOperationStatusWithWorkflowOwner(t *testing.T) {
 		ok, err := c.VerifyOperationStatusWithWorkflowOwner(event, testWorkflowOwner)
 		require.Error(t, err)
 		assert.False(t, ok)
-		assert.ErrorIs(t, err, ErrVerifyEvent)
-		assert.ErrorIs(t, err, ErrInsufficientValidSignatures)
+		require.ErrorIs(t, err, ErrVerifyEvent)
+		require.ErrorIs(t, err, ErrInsufficientValidSignatures)
 		assert.Contains(t, err.Error(), "0 valid of 2 required (2 recovered from unknown signers)")
 	})
 
@@ -1644,7 +1643,7 @@ func TestClient_VerifyOperationStatusWithWorkflowOwner(t *testing.T) {
 		ok, err := c.VerifyOperationStatusWithWorkflowOwner(event, testWorkflowOwner)
 		require.Error(t, err)
 		assert.False(t, ok)
-		assert.ErrorIs(t, err, ErrVerifyEvent)
+		require.ErrorIs(t, err, ErrVerifyEvent)
 		assert.ErrorIs(t, err, ErrNoOCRProofs)
 	})
 
@@ -1738,8 +1737,8 @@ func TestClient_VerifyOperationStatusWithWorkflowOwner(t *testing.T) {
 		ok, err := c.VerifyOperationStatusWithWorkflowOwner(event, testWorkflowOwner)
 		require.Error(t, err)
 		assert.False(t, ok)
-		assert.ErrorIs(t, err, ErrVerifyEvent)
-		assert.ErrorIs(t, err, ErrWorkflowOwnerMismatch)
+		require.ErrorIs(t, err, ErrVerifyEvent)
+		require.ErrorIs(t, err, ErrWorkflowOwnerMismatch)
 		assert.NotErrorIs(t, err, ErrInvalidEventHash)
 	})
 
@@ -1761,7 +1760,7 @@ func TestClient_VerifyOperationStatusWithWorkflowOwner(t *testing.T) {
 		ocrContext := []byte("test-context")
 		reportHash := crypto.Keccak256Hash(append(crypto.Keccak256(ocrReport), ocrContext...))
 
-		var signatures []string
+		signatures := make([]string, 0, len(privKeys))
 		for _, privKey := range privKeys {
 			sig, _ := crypto.Sign(reportHash.Bytes(), privKey)
 			sig[64] += 27
@@ -1800,8 +1799,8 @@ func TestClient_VerifyOperationStatusWithWorkflowOwner(t *testing.T) {
 		ok, err := c.VerifyOperationStatusWithWorkflowOwner(event, testWorkflowOwner)
 		require.Error(t, err)
 		assert.False(t, ok)
-		assert.ErrorIs(t, err, ErrVerifyEvent)
-		assert.ErrorIs(t, err, ErrInvalidEventHash)
+		require.ErrorIs(t, err, ErrVerifyEvent)
+		require.ErrorIs(t, err, ErrInvalidEventHash)
 		assert.NotErrorIs(t, err, ErrWorkflowOwnerMismatch)
 	})
 
@@ -1879,7 +1878,7 @@ func TestClient_VerifyOperationStatusWithWorkflowOwner(t *testing.T) {
 		ok, err := c.VerifyOperationStatusWithWorkflowOwner(event, testWorkflowOwner)
 		require.Error(t, err)
 		assert.False(t, ok)
-		assert.ErrorIs(t, err, ErrVerifyEvent)
+		require.ErrorIs(t, err, ErrVerifyEvent)
 		assert.ErrorIs(t, err, ErrVerifiableEventRequired)
 	})
 }
@@ -1903,8 +1902,8 @@ func TestClient_VerifyQueryStatusWithWorkflowOwner(t *testing.T) {
 		ok, err := c.VerifyQueryStatusWithWorkflowOwner(event, testWorkflowOwner)
 		require.Error(t, err)
 		assert.False(t, ok)
-		assert.ErrorIs(t, err, ErrVerifyEvent)
-		assert.ErrorIs(t, err, ErrInsufficientValidSignatures)
+		require.ErrorIs(t, err, ErrVerifyEvent)
+		require.ErrorIs(t, err, ErrInsufficientValidSignatures)
 		assert.Contains(t, err.Error(), "2 valid of 3 required (2 recovered from unknown signers)")
 	})
 
@@ -1960,8 +1959,8 @@ func TestClient_VerifyQueryStatusWithWorkflowOwner(t *testing.T) {
 		ok, err := c.VerifyQueryStatusWithWorkflowOwner(event, testWorkflowOwner)
 		require.Error(t, err)
 		assert.False(t, ok)
-		assert.ErrorIs(t, err, ErrVerifyEvent)
-		assert.ErrorIs(t, err, ErrWorkflowOwnerMismatch)
+		require.ErrorIs(t, err, ErrVerifyEvent)
+		require.ErrorIs(t, err, ErrWorkflowOwnerMismatch)
 		assert.NotErrorIs(t, err, ErrInvalidEventHash)
 	})
 }
@@ -1976,7 +1975,7 @@ func TestEvents_VerifyOCRSignatures(t *testing.T) {
 
 		reportHash := crypto.Keccak256Hash(append(crypto.Keccak256(ocrReport), ocrContext...))
 
-		var signatures []string
+		signatures := make([]string, 0, len(privKeys))
 		for _, privKey := range privKeys {
 			sig, err := crypto.Sign(reportHash.Bytes(), privKey)
 			require.NoError(t, err)
@@ -2026,7 +2025,7 @@ func TestEvents_VerifyOCRSignatures(t *testing.T) {
 		)
 		require.Error(t, err)
 		assert.False(t, valid)
-		assert.ErrorIs(t, err, ErrParseSignature)
+		require.ErrorIs(t, err, ErrParseSignature)
 		assert.ErrorIs(t, err, ErrInvalidOCRSignatureLength)
 	})
 
@@ -2057,7 +2056,7 @@ func TestEvents_VerifyOCRSignatures(t *testing.T) {
 		)
 		require.Error(t, err)
 		assert.False(t, valid)
-		assert.ErrorIs(t, err, ErrParseSignature)
+		require.ErrorIs(t, err, ErrParseSignature)
 		assert.ErrorIs(t, err, ErrInvalidOCRSignatureRecovery)
 	})
 
@@ -2071,7 +2070,7 @@ func TestEvents_VerifyOCRSignatures(t *testing.T) {
 
 		reportHash := crypto.Keccak256Hash(append(crypto.Keccak256(ocrReport), ocrContext...))
 
-		var signatures []string
+		signatures := make([]string, 0, len(privKeys))
 		for _, privKey := range privKeys {
 			sig, err := crypto.Sign(reportHash.Bytes(), privKey)
 			require.NoError(t, err)
@@ -2091,8 +2090,8 @@ func TestEvents_VerifyOCRSignatures(t *testing.T) {
 		)
 		require.Error(t, err)
 		assert.False(t, valid)
-		assert.ErrorIs(t, err, ErrInsufficientValidSignatures)
-		assert.NotErrorIs(t, err, ErrVerifyEvent)
+		require.ErrorIs(t, err, ErrInsufficientValidSignatures)
+		require.NotErrorIs(t, err, ErrVerifyEvent)
 		assert.Contains(t, err.Error(), "0 valid of 2 required (2 recovered from unknown signers)")
 	})
 
@@ -2133,7 +2132,7 @@ func TestClient_Decode(t *testing.T) {
 		var decoded map[string]interface{}
 		err := c.Decode(nil, &decoded)
 		require.Error(t, err)
-		assert.ErrorIs(t, err, ErrDecodeEvent)
+		require.ErrorIs(t, err, ErrDecodeEvent)
 		assert.ErrorIs(t, err, ErrDecodeNilEvent)
 	})
 
@@ -2251,7 +2250,7 @@ func TestClient_DecodeVerifiableEvent(t *testing.T) {
 		decoded, err := c.DecodeVerifiableEvent(nil)
 		require.Error(t, err)
 		assert.Nil(t, decoded)
-		assert.ErrorIs(t, err, ErrDecodeVerifiableEvent)
+		require.ErrorIs(t, err, ErrDecodeVerifiableEvent)
 		assert.ErrorIs(t, err, ErrNilVerifiablePayload)
 	})
 
@@ -2265,7 +2264,7 @@ func TestClient_DecodeVerifiableEvent(t *testing.T) {
 		decoded, err := c.DecodeVerifiableEvent(payload)
 		require.Error(t, err)
 		assert.Nil(t, decoded)
-		assert.ErrorIs(t, err, ErrDecodeVerifiableEvent)
+		require.ErrorIs(t, err, ErrDecodeVerifiableEvent)
 		assert.ErrorIs(t, err, ErrDecodeVerifiableEmpty)
 	})
 
@@ -2279,7 +2278,7 @@ func TestClient_DecodeVerifiableEvent(t *testing.T) {
 		decoded, err := c.DecodeVerifiableEvent(payload)
 		require.Error(t, err)
 		assert.Nil(t, decoded)
-		assert.ErrorIs(t, err, ErrDecodeVerifiableEvent)
+		require.ErrorIs(t, err, ErrDecodeVerifiableEvent)
 		assert.ErrorIs(t, err, ErrDecodeVerifiableInvalidBase64)
 	})
 
@@ -2295,7 +2294,7 @@ func TestClient_DecodeVerifiableEvent(t *testing.T) {
 		decoded, err := c.DecodeVerifiableEvent(payload)
 		require.Error(t, err)
 		assert.Nil(t, decoded)
-		assert.ErrorIs(t, err, ErrDecodeVerifiableEvent)
+		require.ErrorIs(t, err, ErrDecodeVerifiableEvent)
 		assert.ErrorIs(t, err, ErrDecodeVerifiableInvalidJSON)
 	})
 }
@@ -2433,7 +2432,7 @@ func TestClient_DecodeOperationStatusVerifiableEvent(t *testing.T) {
 		decoded, err := c.DecodeOperationStatusVerifiableEvent(nil)
 		require.Error(t, err)
 		assert.Nil(t, decoded)
-		assert.ErrorIs(t, err, ErrDecodeVerifiableEvent)
+		require.ErrorIs(t, err, ErrDecodeVerifiableEvent)
 		assert.ErrorIs(t, err, ErrNilVerifiablePayload)
 	})
 
@@ -2452,7 +2451,7 @@ func TestClient_DecodeOperationStatusVerifiableEvent(t *testing.T) {
 		decoded, err := c.DecodeOperationStatusVerifiableEvent(payload)
 		require.Error(t, err)
 		assert.Nil(t, decoded)
-		assert.ErrorIs(t, err, ErrDecodeVerifiableEvent)
+		require.ErrorIs(t, err, ErrDecodeVerifiableEvent)
 		assert.ErrorIs(t, err, ErrDecodeVerifiableNilOrEmpty)
 	})
 
@@ -2472,7 +2471,7 @@ func TestClient_DecodeOperationStatusVerifiableEvent(t *testing.T) {
 		decoded, err := c.DecodeOperationStatusVerifiableEvent(payload)
 		require.Error(t, err)
 		assert.Nil(t, decoded)
-		assert.ErrorIs(t, err, ErrDecodeVerifiableEvent)
+		require.ErrorIs(t, err, ErrDecodeVerifiableEvent)
 		assert.ErrorIs(t, err, ErrDecodeVerifiableNilOrEmpty)
 	})
 
@@ -2492,7 +2491,7 @@ func TestClient_DecodeOperationStatusVerifiableEvent(t *testing.T) {
 		decoded, err := c.DecodeOperationStatusVerifiableEvent(payload)
 		require.Error(t, err)
 		assert.Nil(t, decoded)
-		assert.ErrorIs(t, err, ErrDecodeVerifiableEvent)
+		require.ErrorIs(t, err, ErrDecodeVerifiableEvent)
 		assert.ErrorIs(t, err, ErrDecodeVerifiableInvalidBase64)
 	})
 
@@ -2513,7 +2512,7 @@ func TestClient_DecodeOperationStatusVerifiableEvent(t *testing.T) {
 		decoded, err := c.DecodeOperationStatusVerifiableEvent(payload)
 		require.Error(t, err)
 		assert.Nil(t, decoded)
-		assert.ErrorIs(t, err, ErrDecodeVerifiableEvent)
+		require.ErrorIs(t, err, ErrDecodeVerifiableEvent)
 		assert.ErrorIs(t, err, ErrDecodeVerifiableInvalidJSON)
 	})
 }
@@ -2616,12 +2615,12 @@ func createTestOperationStatusPayload(t *testing.T) apiClient.OperationStatusPay
 	t.Helper()
 
 	verifiableEvent := base64.StdEncoding.EncodeToString([]byte(`{"operationId":"test-op-123","status":"confirmed"}`))
-	operationId := uuid.New()
+	operationID := uuid.New()
 
 	return apiClient.OperationStatusPayload{
 		Address:           "0x1234",
 		ChainSelector:     "16015286601757825753",
-		OperationId:       operationId,
+		OperationId:       operationID,
 		WalletOperationId: "wallet-op-123",
 		Status:            apiClient.OperationStatusConfirmed,
 		StatusReason:      "Operation confirmed",
@@ -2645,7 +2644,7 @@ func createValidEventForOwner(t *testing.T, privateKeys []*ecdsa.PrivateKey, eve
 
 	reportHash := crypto.Keccak256Hash(append(crypto.Keccak256(ocrReport), ocrContext...))
 
-	var signatures []string
+	signatures := make([]string, 0, len(privateKeys))
 	for _, privKey := range privateKeys {
 		sig, err := crypto.Sign(reportHash.Bytes(), privKey)
 		require.NoError(t, err)
@@ -2668,10 +2667,10 @@ func createValidEventForOwner(t *testing.T, privateKeys []*ecdsa.PrivateKey, eve
 	err = payloadUnion.FromWatcherEventPayload(*eventPayload)
 	require.NoError(t, err)
 
-	eventId := uuid.New()
+	eventID := uuid.New()
 
 	return &apiClient.Event{
-		EventId: &eventId,
+		EventId: &eventID,
 		Headers: apiClient.EventHeaders{
 			Type:   apiClient.EventTypeWatcherEvent,
 			Offset: int64(12345),
@@ -2697,7 +2696,7 @@ func createValidOperationStatusEventForOwner(t *testing.T, privateKeys []*ecdsa.
 
 	reportHash := crypto.Keccak256Hash(append(crypto.Keccak256(ocrReport), ocrContext...))
 
-	var signatures []string
+	signatures := make([]string, 0, len(privateKeys))
 	for _, privKey := range privateKeys {
 		sig, err := crypto.Sign(reportHash.Bytes(), privKey)
 		require.NoError(t, err)
@@ -2720,10 +2719,10 @@ func createValidOperationStatusEventForOwner(t *testing.T, privateKeys []*ecdsa.
 	err = payloadUnion.FromOperationStatusPayload(*eventPayload)
 	require.NoError(t, err)
 
-	eventId := uuid.New()
+	eventID := uuid.New()
 
 	return &apiClient.Event{
-		EventId: &eventId,
+		EventId: &eventID,
 		Headers: apiClient.EventHeaders{
 			Type:   apiClient.EventTypeOperationStatus,
 			Offset: int64(12345),
@@ -2764,7 +2763,7 @@ func createValidQueryStatusEventForOwner(t *testing.T, privateKeys []*ecdsa.Priv
 
 	reportHash := crypto.Keccak256Hash(append(crypto.Keccak256(ocrReport), ocrContext...))
 
-	var signatures []string
+	signatures := make([]string, 0, len(privateKeys))
 	for _, privKey := range privateKeys {
 		sig, err := crypto.Sign(reportHash.Bytes(), privKey)
 		require.NoError(t, err)
@@ -2787,10 +2786,10 @@ func createValidQueryStatusEventForOwner(t *testing.T, privateKeys []*ecdsa.Priv
 	err = payloadUnion.FromQueryStatusPayload(*eventPayload)
 	require.NoError(t, err)
 
-	eventId := uuid.New()
+	eventID := uuid.New()
 
 	return &apiClient.Event{
-		EventId: &eventId,
+		EventId: &eventID,
 		Headers: apiClient.EventHeaders{
 			Type:   apiClient.EventTypeQueryStatus,
 			Offset: int64(12345),

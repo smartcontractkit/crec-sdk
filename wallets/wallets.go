@@ -109,7 +109,7 @@ type CreateInput struct {
 	WalletType         apiClient.WalletType
 	Configuration      apiClient.WalletConfiguration
 	Description        *string
-	StatusChannelId    *uuid.UUID `json:"status_channel_id,omitempty"`
+	StatusChannelId    *uuid.UUID `json:"status_channel_id,omitempty"` //nolint:revive // exported API; rename in a breaking release
 }
 
 // Create creates a new wallet in the CREC backend.
@@ -152,7 +152,7 @@ func (c *Client) Create(ctx context.Context, input CreateInput) (*apiClient.Wall
 
 	var apiStatusChannelID *openapitypes.UUID
 	if input.StatusChannelId != nil {
-		v := openapitypes.UUID(*input.StatusChannelId)
+		v := *input.StatusChannelId
 		apiStatusChannelID = &v
 	}
 

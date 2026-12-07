@@ -17,6 +17,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/config"
 	"github.com/aws/aws-sdk-go-v2/service/kms"
 	"github.com/ethereum/go-ethereum/crypto"
+
 	"github.com/smartcontractkit/crec-sdk/transact/signer"
 )
 
@@ -34,7 +35,7 @@ var ErrKMSSignatureRSOutOfRange = errors.New("value out of range")
 // KMSClient is a narrow interface for AWS KMS operations needed by the signer
 //
 //go:generate mockery --name=KMSClient --output=mocks --outpkg=mocks
-type KMSClient interface {
+type KMSClient interface { //nolint:revive // exported API; rename in a breaking release
 	GetPublicKey(ctx context.Context, params *kms.GetPublicKeyInput, optFns ...func(*kms.Options)) (*kms.GetPublicKeyOutput, error)
 	Sign(ctx context.Context, params *kms.SignInput, optFns ...func(*kms.Options)) (*kms.SignOutput, error)
 }
@@ -119,7 +120,7 @@ func (s *Signer) Sign(ctx context.Context, hash []byte) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	if _, err := crypto.UnmarshalPubkey(pubKeyBytes); err != nil {
+	if _, err = crypto.UnmarshalPubkey(pubKeyBytes); err != nil {
 		return nil, fmt.Errorf("cannot construct secp256k1 public key from key bytes: %w", err)
 	}
 
@@ -167,31 +168,31 @@ type asn1EcSig struct {
 	S asn1.RawValue
 }
 
-func getPublicKeyDerBytesFromKMS(ctx context.Context, svc KMSClient, keyId string) ([]byte, error) {
+func getPublicKeyDerBytesFromKMS(ctx context.Context, svc KMSClient, keyID string) ([]byte, error) {
 	getPubKeyOutput, err := svc.GetPublicKey(ctx, &kms.GetPublicKeyInput{
-		KeyId: aws.String(keyId),
+		KeyId: aws.String(keyID),
 	})
 	if err != nil {
-		return nil, fmt.Errorf("cannot get public key from KMS for KeyId=%s: %w", keyId, err)
+		return nil, fmt.Errorf("cannot get public key from KMS for KeyId=%s: %w", keyID, err)
 	}
 
 	var asn1pubk asn1EcPublicKey
 	rest, err := asn1.Unmarshal(getPubKeyOutput.PublicKey, &asn1pubk)
 	if err != nil {
-		return nil, fmt.Errorf("cannot parse asn1 public key for KeyId=%s: %w", keyId, err)
+		return nil, fmt.Errorf("cannot parse asn1 public key for KeyId=%s: %w", keyID, err)
 	}
 	if len(rest) > 0 {
-		return nil, fmt.Errorf("trailing garbage bytes after ASN.1 public key for KeyId=%s", keyId)
+		return nil, fmt.Errorf("trailing garbage bytes after ASN.1 public key for KeyId=%s", keyID)
 	}
 
 	return asn1pubk.PublicKey.Bytes, nil
 }
 
 func getSignatureFromKms(
-	ctx context.Context, svc KMSClient, keyId string, txHashBytes []byte,
+	ctx context.Context, svc KMSClient, keyID string, txHashBytes []byte,
 ) ([]byte, []byte, error) {
 	signInput := &kms.SignInput{
-		KeyId:            aws.String(keyId),
+		KeyId:            aws.String(keyID),
 		SigningAlgorithm: awsKmsSignOperationSigningAlgorithm,
 		MessageType:      awsKmsSignOperationMessageType,
 		Message:          txHashBytes,
@@ -240,7 +241,7 @@ func getEthereumSignature(expectedPublicKeyBytes []byte, txHash []byte, r []byte
 		}
 
 		if !bytes.Equal(recoveredPublicKeyBytes, expectedPublicKeyBytes) {
-			return nil, fmt.Errorf("cannot reconstruct public key from signature")
+			return nil, errors.New("cannot reconstruct public key from signature")
 		}
 	}
 
@@ -249,8 +250,8 @@ func getEthereumSignature(expectedPublicKeyBytes []byte, txHash []byte, r []byte
 
 // GetPubKeyCtx retrieves the secp256k1 public key for the given KMS key ID.
 // Returns an error if the key cannot be fetched or is not a valid secp256k1 key.
-func GetPubKeyCtx(ctx context.Context, svc KMSClient, keyId string) (*ecdsa.PublicKey, error) {
-	pubKeyBytes, err := getPublicKeyDerBytesFromKMS(ctx, svc, keyId)
+func GetPubKeyCtx(ctx context.Context, svc KMSClient, keyID string) (*ecdsa.PublicKey, error) {
+	pubKeyBytes, err := getPublicKeyDerBytesFromKMS(ctx, svc, keyID)
 	if err != nil {
 		return nil, err
 	}
@@ -264,9 +265,10 @@ func GetPubKeyCtx(ctx context.Context, svc KMSClient, keyId string) (*ecdsa.Publ
 
 func adjustSignatureLength(buffer []byte) []byte {
 	buffer = bytes.TrimLeft(buffer, "\x00")
-	for len(buffer) < 32 {
-		zeroBuf := []byte{0}
-		buffer = append(zeroBuf, buffer...)
+	if len(buffer) >= 32 {
+		return buffer
 	}
-	return buffer
+	padded := make([]byte, 32)
+	copy(padded[32-len(buffer):], buffer)
+	return padded
 }

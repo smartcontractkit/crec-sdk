@@ -50,7 +50,7 @@ func TestNewRSASigner_InvalidE(t *testing.T) {
 
 func TestNewRSASigner_KeyTooSmall(t *testing.T) {
 	// Bypass GenerateRSAKey's guard by using stdlib directly.
-	key, err := rsa.GenerateKey(rand.Reader, 1024)
+	key, err := rsa.GenerateKey(rand.Reader, 1024) //nolint:gosec // G403: undersized key is the point of this test
 	require.NoError(t, err)
 	_, err = NewRSASigner(key)
 	require.Error(t, err)

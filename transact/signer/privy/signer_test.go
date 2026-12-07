@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/ethereum/go-ethereum/crypto"
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
@@ -46,7 +47,7 @@ func MockPrivyServer(t *testing.T) *httptest.Server {
 		}
 
 		w.Header().Set("Content-Type", "application/json")
-		require.NoError(t, json.NewEncoder(w).Encode(wallet))
+		assert.NoError(t, json.NewEncoder(w).Encode(wallet))
 	})
 
 	mux.HandleFunc("/v1/wallets/mock-wallet-id-123/rpc", func(w http.ResponseWriter, r *http.Request) {
@@ -90,7 +91,7 @@ func MockPrivyServer(t *testing.T) *httptest.Server {
 		}
 
 		w.Header().Set("Content-Type", "application/json")
-		require.NoError(t, json.NewEncoder(w).Encode(rpcResp))
+		assert.NoError(t, json.NewEncoder(w).Encode(rpcResp))
 	})
 
 	return httptest.NewServer(mux)
@@ -358,7 +359,7 @@ func TestSigner_ErrorHandling(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusInternalServerError)
 		_, err := w.Write([]byte(`{"error": "internal server error"}`))
-		require.NoError(t, err)
+		assert.NoError(t, err)
 	}))
 	defer server.Close()
 

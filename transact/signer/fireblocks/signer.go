@@ -13,10 +13,12 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"math"
 	"math/big"
 	"net/http"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -24,6 +26,7 @@ import (
 	ethcrypto "github.com/ethereum/go-ethereum/crypto"
 	"github.com/golang-jwt/jwt/v4"
 	"github.com/google/uuid"
+
 	"github.com/smartcontractkit/crec-sdk/transact/signer"
 )
 
@@ -203,7 +206,7 @@ func NewSignerFromEnv(opts ...Option) (*Signer, error) {
 		privateKeyPEM = apiSecretEnv
 	} else {
 		// Treat as file path
-		data, err := os.ReadFile(apiSecretEnv)
+		data, err := os.ReadFile(apiSecretEnv) //nolint:gosec // G703: operator-supplied key file path
 		if err != nil {
 			return nil, fmt.Errorf("failed to read private key file: %w", err)
 		}
@@ -510,41 +513,28 @@ func hashType(typeName string, types map[string][]signer.TypedDataField) []byte 
 
 // encodeType creates the type encoding string for EIP-712
 func encodeType(typeName string, types map[string][]signer.TypedDataField) string {
-	fields := types[typeName]
-	var parts []string
-	for _, field := range fields {
-		parts = append(parts, field.Type+" "+field.Name)
-	}
+	var result strings.Builder
+	writeTypeSignature(&result, typeName, types[typeName])
 
-	result := typeName + "(" + strings.Join(parts, ",") + ")"
-
-	// Find and append referenced types (sorted alphabetically)
+	// Referenced types are appended in alphabetical order, per EIP-712.
 	deps := findTypeDependencies(typeName, types, make(map[string]bool))
 	delete(deps, typeName)
-
-	var sortedDeps []string
-	for dep := range deps {
-		sortedDeps = append(sortedDeps, dep)
+	for _, dep := range slices.Sorted(maps.Keys(deps)) {
+		writeTypeSignature(&result, dep, types[dep])
 	}
-	// Simple sort
-	for i := 0; i < len(sortedDeps); i++ {
-		for j := i + 1; j < len(sortedDeps); j++ {
-			if sortedDeps[i] > sortedDeps[j] {
-				sortedDeps[i], sortedDeps[j] = sortedDeps[j], sortedDeps[i]
-			}
+
+	return result.String()
+}
+
+func writeTypeSignature(b *strings.Builder, name string, fields []signer.TypedDataField) {
+	b.WriteString(name + "(")
+	for i, field := range fields {
+		if i > 0 {
+			b.WriteString(",")
 		}
+		b.WriteString(field.Type + " " + field.Name)
 	}
-
-	for _, dep := range sortedDeps {
-		depFields := types[dep]
-		var depParts []string
-		for _, field := range depFields {
-			depParts = append(depParts, field.Type+" "+field.Name)
-		}
-		result += dep + "(" + strings.Join(depParts, ",") + ")"
-	}
-
-	return result
+	b.WriteString(")")
 }
 
 // findTypeDependencies recursively finds all type dependencies
@@ -735,16 +725,16 @@ func encodePrimitive(typeName string, value any) ([]byte, error) {
 		}
 
 		if isUint {
-			max := new(big.Int).Lsh(big.NewInt(1), uint(bitWidth))
-			max.Sub(max, big.NewInt(1))
-			if n.Cmp(max) > 0 {
+			maxVal := new(big.Int).Lsh(big.NewInt(1), uint(bitWidth))
+			maxVal.Sub(maxVal, big.NewInt(1))
+			if n.Cmp(maxVal) > 0 {
 				return nil, fmt.Errorf("value exceeds bit width for type %s", typeName)
 			}
 		} else {
-			max := new(big.Int).Lsh(big.NewInt(1), uint(bitWidth-1))
-			min := new(big.Int).Neg(max)
-			max.Sub(max, big.NewInt(1))
-			if n.Cmp(max) > 0 || n.Cmp(min) < 0 {
+			maxVal := new(big.Int).Lsh(big.NewInt(1), uint(bitWidth-1))
+			minVal := new(big.Int).Neg(maxVal)
+			maxVal.Sub(maxVal, big.NewInt(1))
+			if n.Cmp(maxVal) > 0 || n.Cmp(minVal) < 0 {
 				return nil, fmt.Errorf("value exceeds bit width for type %s", typeName)
 			}
 		}
@@ -832,6 +822,8 @@ func (s *Signer) waitForOperation(ctx context.Context, opID string) (*OperationR
 				return op, nil
 			case StatusCancelled, StatusRejected, StatusFailed, StatusBlocked:
 				return nil, fmt.Errorf("%w: operation %s ended with status %s", ErrFireblocksOperationTerminal, opID, op.Status)
+			default:
+				// Still in progress; poll again.
 			}
 		}
 	}
@@ -839,7 +831,7 @@ func (s *Signer) waitForOperation(ctx context.Context, opID string) (*OperationR
 
 // getOperation retrieves a signing operation by ID
 func (s *Signer) getOperation(ctx context.Context, opID string) (*OperationResponse, error) {
-	path := fmt.Sprintf("/v1/transactions/%s", opID)
+	path := "/v1/transactions/" + opID
 
 	resp, err := s.doRequest(ctx, "GET", path, nil)
 	if err != nil {
@@ -866,7 +858,7 @@ var secp256k1HalfN = new(big.Int).Div(secp256k1N, big.NewInt(2))
 // extractSignature extracts the Ethereum-compatible signature from the operation response
 func (s *Signer) extractSignature(op *OperationResponse, hash []byte) ([]byte, error) {
 	if len(op.SignedMessages) == 0 {
-		return nil, fmt.Errorf("no signed messages in operation response")
+		return nil, errors.New("no signed messages in operation response")
 	}
 
 	signedMsg := op.SignedMessages[0]
@@ -884,10 +876,10 @@ func (s *Signer) extractSignature(op *OperationResponse, hash []byte) ([]byte, e
 	rBigInt := new(big.Int).SetBytes(rBytes)
 	sBigInt := new(big.Int).SetBytes(sBytes)
 	if rBigInt.Cmp(big.NewInt(0)) <= 0 || rBigInt.Cmp(secp256k1N) >= 0 {
-		return nil, fmt.Errorf("r value out of range [1, N-1]")
+		return nil, errors.New("r value out of range [1, N-1]")
 	}
 	if sBigInt.Cmp(big.NewInt(0)) <= 0 || sBigInt.Cmp(secp256k1N) >= 0 {
-		return nil, fmt.Errorf("s value out of range [1, N-1]")
+		return nil, errors.New("s value out of range [1, N-1]")
 	}
 
 	// Adjust S value according to Ethereum standard (EIP-2)
@@ -908,16 +900,16 @@ func (s *Signer) extractSignature(op *OperationResponse, hash []byte) ([]byte, e
 
 	// If compressed public key, decompress it
 	if len(pubKeyBytes) == 33 {
-		pubKey, err := ethcrypto.DecompressPubkey(pubKeyBytes)
-		if err != nil {
-			return nil, fmt.Errorf("failed to decompress public key: %w", err)
+		pubKey, decompressErr := ethcrypto.DecompressPubkey(pubKeyBytes)
+		if decompressErr != nil {
+			return nil, fmt.Errorf("failed to decompress public key: %w", decompressErr)
 		}
 		if pubKey == nil {
-			return nil, fmt.Errorf("invalid decompressed public key")
+			return nil, errors.New("invalid decompressed public key")
 		}
 		pubKeyBytes = ethcrypto.FromECDSAPub(pubKey)
 		if pubKeyBytes == nil {
-			return nil, fmt.Errorf("invalid decompressed public key")
+			return nil, errors.New("invalid decompressed public key")
 		}
 	}
 
@@ -948,7 +940,7 @@ func getEthereumSignature(expectedPublicKeyBytes []byte, hash []byte, r []byte, 
 		}
 
 		if !bytes.Equal(recoveredPublicKeyBytes, expectedPublicKeyBytes) {
-			return nil, fmt.Errorf("cannot reconstruct public key from signature")
+			return nil, errors.New("cannot reconstruct public key from signature")
 		}
 	}
 
