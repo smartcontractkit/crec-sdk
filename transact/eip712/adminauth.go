@@ -13,7 +13,6 @@ import (
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/ethereum/go-ethereum/common/hexutil"
 	"github.com/ethereum/go-ethereum/signer/core/apitypes"
-	chainselectors "github.com/smartcontractkit/chain-selectors"
 
 	"github.com/smartcontractkit/crec-sdk/transact/signer"
 	"github.com/smartcontractkit/crec-sdk/transact/types"
@@ -226,32 +225,27 @@ func (a *AdminAuthorization) typedData(walletAddress common.Address, chainID *bi
 	}, nil
 }
 
-// resolveChainID parses and validates the chain selector and resolves its EVM
-// chain ID, mirroring HashOperation's chain handling.
-func resolveChainID(chainSelector string) (*big.Int, error) {
-	if chainSelector == "" || chainSelector == "0" {
-		return nil, ErrParseChainSelector
-	}
-	chainSelectorUint, err := strconv.ParseUint(chainSelector, 10, 64)
+// authorizationTypedData resolves the selector's chain ID and builds the
+// authorization's typed data. Hashing and the TypedDataSigner view both derive
+// from this one value, so the digest returned always matches what was signed.
+func (a *AdminAuthorization) authorizationTypedData(walletAddress common.Address, chainSelector string) (*apitypes.TypedData, error) {
+	chainID, err := GetChainIDFromSelector(chainSelector)
 	if err != nil {
-		return nil, fmt.Errorf("%w: %w", ErrParseChainSelector, err)
+		return nil, err
 	}
-	chainFamily, err := chainselectors.GetSelectorFamily(chainSelectorUint)
+	typedData, err := a.typedData(walletAddress, chainID)
 	if err != nil {
-		return nil, fmt.Errorf("%w: %w", ErrGetChainFamily, err)
+		return nil, fmt.Errorf("%w: %w", ErrCreateAuthorizationTypedData, err)
 	}
-	if chainFamily != chainselectors.FamilyEVM {
-		return nil, fmt.Errorf("%w: %s", ErrUnsupportedChainFamily, chainFamily)
-	}
-	chainIdStr, err := chainselectors.GetChainIDFromSelector(chainSelectorUint)
+	return typedData, nil
+}
+
+func hashAuthorizationTypedData(typedData *apitypes.TypedData) (common.Hash, error) {
+	hashBytes, _, err := apitypes.TypedDataAndHash(*typedData)
 	if err != nil {
-		return nil, fmt.Errorf("%w: %w", ErrGetChainID, err)
+		return common.Hash{}, fmt.Errorf("%w: %w", ErrComputeAuthorizationHash, err)
 	}
-	chainID, ok := new(big.Int).SetString(chainIdStr, 10)
-	if !ok {
-		return nil, fmt.Errorf("%w: %s", ErrInvalidChainIDString, chainIdStr)
-	}
-	return chainID, nil
+	return common.BytesToHash(hashBytes), nil
 }
 
 // HashAdminAuthorization computes the EIP-712 digest of the given
@@ -264,19 +258,11 @@ func (h *Handler) HashAdminAuthorization(auth *AdminAuthorization, walletAddress
 	if auth == nil {
 		return common.Hash{}, ErrAuthorizationRequired
 	}
-	chainID, err := resolveChainID(chainSelector)
+	typedData, err := auth.authorizationTypedData(walletAddress, chainSelector)
 	if err != nil {
 		return common.Hash{}, err
 	}
-	typedData, err := auth.typedData(walletAddress, chainID)
-	if err != nil {
-		return common.Hash{}, fmt.Errorf("%w: %w", ErrCreateAuthorizationTypedData, err)
-	}
-	hashBytes, _, err := apitypes.TypedDataAndHash(*typedData)
-	if err != nil {
-		return common.Hash{}, fmt.Errorf("%w: %w", ErrComputeAuthorizationHash, err)
-	}
-	return common.BytesToHash(hashBytes), nil
+	return hashAuthorizationTypedData(typedData)
 }
 
 // SignAdminAuthorization signs the given administrative authorization using the
@@ -302,26 +288,23 @@ func (h *Handler) SignAdminAuthorization(
 		return common.Hash{}, nil, ErrSignerRequired
 	}
 
-	hash, err := h.HashAdminAuthorization(auth, walletAddress, chainSelector)
+	typedData, err := auth.authorizationTypedData(walletAddress, chainSelector)
+	if err != nil {
+		return common.Hash{}, nil, err
+	}
+	hash, err := hashAuthorizationTypedData(typedData)
 	if err != nil {
 		return common.Hash{}, nil, err
 	}
 
 	var sig []byte
 	if typedDataSigner, ok := s.(signer.TypedDataSigner); ok {
-		typedData, err := h.buildAuthorizationSignerTypedData(auth, walletAddress, chainSelector)
-		if err != nil {
-			return common.Hash{}, nil, fmt.Errorf("%w: %w", ErrSignAuthorization, err)
-		}
-		sig, err = typedDataSigner.SignTypedData(ctx, typedData)
-		if err != nil {
-			return common.Hash{}, nil, fmt.Errorf("%w: %w", ErrSignAuthorization, err)
-		}
+		sig, err = typedDataSigner.SignTypedData(ctx, authorizationSignerTypedData(typedData))
 	} else {
 		sig, err = s.Sign(ctx, hash.Bytes())
-		if err != nil {
-			return common.Hash{}, nil, fmt.Errorf("%w: %w", ErrSignAuthorization, err)
-		}
+	}
+	if err != nil {
+		return common.Hash{}, nil, fmt.Errorf("%w: %w", ErrSignAuthorization, err)
 	}
 
 	h.logger.Debug("Signed Admin Authorization",
@@ -334,40 +317,21 @@ func (h *Handler) SignAdminAuthorization(
 	return hash, sig, nil
 }
 
-// buildAuthorizationSignerTypedData builds the signer.TypedData view of the
-// authorization for custody providers implementing signer.TypedDataSigner.
-func (h *Handler) buildAuthorizationSignerTypedData(
-	auth *AdminAuthorization,
-	walletAddress common.Address,
-	chainSelector string,
-) (*signer.TypedData, error) {
-	chainID, err := resolveChainID(chainSelector)
-	if err != nil {
-		return nil, err
+// authorizationSignerTypedData converts the authorization's typed data into
+// the signer.TypedData view for custody providers implementing
+// signer.TypedDataSigner. That view is JSON, so dynamic and fixed bytes are
+// rendered as 0x hex.
+func authorizationSignerTypedData(typedData *apitypes.TypedData) *signer.TypedData {
+	typesMap := make(map[string][]signer.TypedDataField, len(typedData.Types))
+	for name, fields := range typedData.Types {
+		converted := make([]signer.TypedDataField, len(fields))
+		for i, f := range fields {
+			converted[i] = signer.TypedDataField{Name: f.Name, Type: f.Type}
+		}
+		typesMap[name] = converted
 	}
-	if !chainID.IsInt64() {
-		return nil, fmt.Errorf("%w: chain ID %s does not fit int64", ErrInvalidChainIDString, chainID.String())
-	}
-	if auth.OpID == nil || auth.Deadline == nil {
-		return nil, fmt.Errorf("%w: opId and deadline are required", ErrAuthorizationRequired)
-	}
-	primaryType, fields, err := ParseEIP712Type(auth.EIP712Type)
-	if err != nil {
-		return nil, err
-	}
-	message, err := auth.buildMessage(fields)
-	if err != nil {
-		return nil, err
-	}
-
-	domain := types.SmartAccountEIP712Domain(chainID.Int64(), walletAddress)
-	typesFields := make([]signer.TypedDataField, len(fields))
-	for i, f := range fields {
-		typesFields[i] = signer.TypedDataField{Name: f.Name, Type: f.Type}
-	}
-	// JSON custodian view: dynamic and fixed bytes marshal as 0x hex.
-	jsonMessage := make(map[string]any, len(message))
-	for k, v := range message {
+	jsonMessage := make(map[string]any, len(typedData.Message))
+	for k, v := range typedData.Message {
 		if b, ok := v.([]byte); ok {
 			jsonMessage[k] = hexutil.Encode(b)
 			continue
@@ -382,22 +346,15 @@ func (h *Handler) buildAuthorizationSignerTypedData(
 		jsonMessage[k] = v
 	}
 	return &signer.TypedData{
-		Types: map[string][]signer.TypedDataField{
-			"EIP712Domain": {
-				{Name: "name", Type: "string"},
-				{Name: "version", Type: "string"},
-				{Name: "chainId", Type: "uint256"},
-				{Name: "verifyingContract", Type: "address"},
-			},
-			primaryType: typesFields,
-		},
-		PrimaryType: primaryType,
+		Types:       typesMap,
+		PrimaryType: typedData.PrimaryType,
 		Domain: signer.TypedDataDomain{
-			Name:              domain.Name,
-			Version:           domain.Version,
-			ChainID:           domain.ChainId,
-			VerifyingContract: domain.VerifyingContract.Hex(),
+			Name:    typedData.Domain.Name,
+			Version: typedData.Domain.Version,
+			// typedData guarantees the chain ID fits int64.
+			ChainID:           (*big.Int)(typedData.Domain.ChainId).Int64(),
+			VerifyingContract: typedData.Domain.VerifyingContract,
 		},
 		Message: jsonMessage,
-	}, nil
+	}
 }
