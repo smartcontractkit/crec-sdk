@@ -92,10 +92,10 @@ func PackCapabilityCall(
 	if err != nil {
 		return nil, err
 	}
-	if err := requireUint256(opID, "opId"); err != nil {
+	if err = requireUint256(opID, "opId"); err != nil {
 		return nil, err
 	}
-	if err := requireUint256(deadline, "deadline"); err != nil {
+	if err = requireUint256(deadline, "deadline"); err != nil {
 		return nil, err
 	}
 
@@ -113,7 +113,7 @@ func PackCapabilityCall(
 	args := append(append([]any{}, values...), opID, deadline, signature)
 	packed, err := method.Inputs.Pack(args...)
 	if err != nil {
-		return nil, fmt.Errorf("%w: arguments do not pack: %v", ErrArgumentMismatch, err)
+		return nil, fmt.Errorf("%w: arguments do not pack: %w", ErrArgumentMismatch, err)
 	}
 	return append(append([]byte{}, method.ID...), packed...), nil
 }
@@ -123,11 +123,11 @@ func PackCapabilityCall(
 func parseCapabilityFragment(abiFragment map[string]any) (abi.Method, error) {
 	raw, err := json.Marshal([]map[string]any{abiFragment})
 	if err != nil {
-		return abi.Method{}, fmt.Errorf("%w: %v", ErrInvalidABIFragment, err)
+		return abi.Method{}, fmt.Errorf("%w: %w", ErrInvalidABIFragment, err)
 	}
 	parsed, err := abi.JSON(bytes.NewReader(raw))
 	if err != nil {
-		return abi.Method{}, fmt.Errorf("%w: %v", ErrInvalidABIFragment, err)
+		return abi.Method{}, fmt.Errorf("%w: %w", ErrInvalidABIFragment, err)
 	}
 	if len(parsed.Methods) != 1 {
 		return abi.Method{}, fmt.Errorf("%w: fragment must declare exactly one function", ErrInvalidABIFragment)
@@ -189,7 +189,7 @@ func capabilityArgumentValues(method abi.Method, params abi.Arguments, arguments
 		}
 		v, err := canonicalABIValue(p.Type, raw)
 		if err != nil {
-			return nil, fmt.Errorf("%w: argument %q: %v", ErrArgumentMismatch, p.Name, err)
+			return nil, fmt.Errorf("%w: argument %q: %w", ErrArgumentMismatch, p.Name, err)
 		}
 		values[i] = v
 	}
@@ -210,25 +210,25 @@ func canonicalABIValue(t abi.Type, raw any) (any, error) {
 	case abi.BoolTy:
 		b, ok := raw.(bool)
 		if !ok {
-			return nil, fmt.Errorf("must be a JSON boolean")
+			return nil, errors.New("must be a JSON boolean")
 		}
 		return b, nil
 	case abi.StringTy:
 		s, ok := raw.(string)
 		if !ok {
-			return nil, fmt.Errorf("must be a JSON string")
+			return nil, errors.New("must be a JSON string")
 		}
 		return s, nil
 	case abi.AddressTy:
 		s, ok := raw.(string)
 		if !ok || !canonicalAddress.MatchString(s) {
-			return nil, fmt.Errorf("must be a lowercase 0x-prefixed address")
+			return nil, errors.New("must be a lowercase 0x-prefixed address")
 		}
 		return common.HexToAddress(s), nil
 	case abi.BytesTy, abi.FixedBytesTy:
 		s, ok := raw.(string)
 		if !ok || !canonicalHex.MatchString(s) {
-			return nil, fmt.Errorf("must be lowercase 0x-prefixed hex")
+			return nil, errors.New("must be lowercase 0x-prefixed hex")
 		}
 		b, _ := hex.DecodeString(s[2:])
 		if t.T == abi.BytesTy {
@@ -249,11 +249,11 @@ func canonicalABIValue(t abi.Type, raw any) (any, error) {
 func canonicalInteger(t abi.Type, raw any) (any, error) {
 	s, ok := raw.(string)
 	if !ok {
-		return nil, fmt.Errorf("must be a decimal string")
+		return nil, errors.New("must be a decimal string")
 	}
 	n, ok := new(big.Int).SetString(s, 10)
 	if !ok || n.String() != s {
-		return nil, fmt.Errorf("must be a canonical decimal string")
+		return nil, errors.New("must be a canonical decimal string")
 	}
 	limit := new(big.Int).Lsh(big.NewInt(1), uint(t.Size))
 	if t.T == abi.UintTy {

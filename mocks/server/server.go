@@ -951,9 +951,9 @@ func writeConflictError(w http.ResponseWriter, message string) {
 
 // findWalletIdx returns the index of the wallet in the store, or -1.
 // Callers hold the lock.
-func (s *MockServer) findWalletIdx(walletId openapiTypes.UUID) int {
+func (s *MockServer) findWalletIdx(walletID openapiTypes.UUID) int {
 	for i, wallet := range s.wallets {
-		if wallet.WalletId == walletId {
+		if wallet.WalletId == walletID {
 			return i
 		}
 	}
@@ -962,9 +962,9 @@ func (s *MockServer) findWalletIdx(walletId openapiTypes.UUID) int {
 
 // hasPendingUpgrade reports whether the wallet has an upgrade in flight.
 // Callers hold the lock.
-func (s *MockServer) hasPendingUpgrade(walletId openapiTypes.UUID) bool {
+func (s *MockServer) hasPendingUpgrade(walletID openapiTypes.UUID) bool {
 	for _, up := range s.upgrades {
-		if up.WalletId == walletId && up.Outcome == stdserver.WalletUpgradeOutcomePending {
+		if up.WalletId == walletID && up.Outcome == stdserver.WalletUpgradeOutcomePending {
 			return true
 		}
 	}
@@ -973,9 +973,9 @@ func (s *MockServer) hasPendingUpgrade(walletId openapiTypes.UUID) bool {
 
 // hasPendingAdminOperation reports whether the wallet has an administrative
 // operation in flight. Callers hold the lock.
-func (s *MockServer) hasPendingAdminOperation(walletId openapiTypes.UUID) bool {
+func (s *MockServer) hasPendingAdminOperation(walletID openapiTypes.UUID) bool {
 	for _, op := range s.adminOps {
-		if op.WalletId == walletId && op.Outcome == stdserver.WalletUpgradeOutcomePending {
+		if op.WalletId == walletID && op.Outcome == stdserver.WalletUpgradeOutcomePending {
 			return true
 		}
 	}
@@ -1045,11 +1045,11 @@ func isZeroValue(value string) bool {
 // and it does not verify signatures. Independent coverage comes from
 // TestPackUpgradeMatchesReferenceABI and the contract vectors in
 // TestAdminAuthorizationContractVectors.
-func (s *MockServer) admitWalletUpgrade(walletId openapiTypes.UUID, request stdserver.CreateWalletUpgrade) (stdserver.WalletUpgrade, func(http.ResponseWriter)) {
+func (s *MockServer) admitWalletUpgrade(walletID openapiTypes.UUID, request stdserver.CreateWalletUpgrade) (stdserver.WalletUpgrade, func(http.ResponseWriter)) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	walletIdx := s.findWalletIdx(walletId)
+	walletIdx := s.findWalletIdx(walletID)
 	if walletIdx == -1 {
 		return stdserver.WalletUpgrade{}, func(w http.ResponseWriter) {
 			writeApplicationError(w, http.StatusNotFound, stdserver.NOTFOUND,
@@ -1064,12 +1064,12 @@ func (s *MockServer) admitWalletUpgrade(walletId openapiTypes.UUID, request stds
 			writeApplicationError(w, http.StatusConflict, stdserver.CONFLICT,
 				stdserver.ApplicationErrorCodeWalletAlreadyArchived, "wallet is archived")
 		}
-	case wallet.Status == stdserver.WalletStatusUpgrading || s.hasPendingUpgrade(walletId):
+	case wallet.Status == stdserver.WalletStatusUpgrading || s.hasPendingUpgrade(walletID):
 		return stdserver.WalletUpgrade{}, func(w http.ResponseWriter) {
 			writeApplicationError(w, http.StatusConflict, stdserver.CONFLICT,
 				stdserver.ApplicationErrorCodeWalletUpgradeInProgress, "an upgrade of the wallet is in flight")
 		}
-	case s.hasPendingAdminOperation(walletId):
+	case s.hasPendingAdminOperation(walletID):
 		return stdserver.WalletUpgrade{}, func(w http.ResponseWriter) {
 			// Courier rejects this with an uncoded 409: the code
 			// WALLET_UPGRADE_IN_PROGRESS names only an upgrade in flight.
@@ -1146,17 +1146,17 @@ func (s *MockServer) admitWalletUpgrade(walletId openapiTypes.UUID, request stds
 	}
 
 	now := time.Now().Unix()
-	operationId := uuid.New()
+	operationID := uuid.New()
 	opStatus := stdserver.OperationStatusAccepted
 	implAddress := deployment.ImplementationAddress
 	authorizedKey := mockAuthorizedKey(s.wallets[walletIdx])
 	upgrade := stdserver.WalletUpgrade{
 		UpgradeId:             uuid.New(),
-		WalletId:              walletId,
+		WalletId:              walletID,
 		FromVersion:           s.wallets[walletIdx].ImplementationVersion,
 		ToVersion:             request.TargetVersion,
 		ImplementationAddress: &implAddress,
-		OperationId:           &operationId,
+		OperationId:           &operationID,
 		OperationStatus:       &opStatus,
 		Outcome:               stdserver.WalletUpgradeOutcomePending,
 		Source:                stdserver.WalletVersionChangeSourceCRECUpgrade,
@@ -1305,11 +1305,11 @@ func (s *MockServer) GetWalletUpgrade(w http.ResponseWriter, r *http.Request, wa
 // and it does not verify signatures. Independent coverage comes from
 // TestPackUpgradeMatchesReferenceABI and the contract vectors in
 // TestAdminAuthorizationContractVectors.
-func (s *MockServer) admitWalletAdminOperation(walletId openapiTypes.UUID, request stdserver.CreateWalletAdminOperation) (stdserver.WalletAdminOperation, func(http.ResponseWriter)) {
+func (s *MockServer) admitWalletAdminOperation(walletID openapiTypes.UUID, request stdserver.CreateWalletAdminOperation) (stdserver.WalletAdminOperation, func(http.ResponseWriter)) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	walletIdx := s.findWalletIdx(walletId)
+	walletIdx := s.findWalletIdx(walletID)
 	if walletIdx == -1 {
 		return stdserver.WalletAdminOperation{}, func(w http.ResponseWriter) {
 			writeApplicationError(w, http.StatusNotFound, stdserver.NOTFOUND,
@@ -1324,12 +1324,12 @@ func (s *MockServer) admitWalletAdminOperation(walletId openapiTypes.UUID, reque
 			writeApplicationError(w, http.StatusConflict, stdserver.CONFLICT,
 				stdserver.ApplicationErrorCodeWalletAlreadyArchived, "wallet is archived")
 		}
-	case wallet.Status == stdserver.WalletStatusUpgrading || s.hasPendingUpgrade(walletId):
+	case wallet.Status == stdserver.WalletStatusUpgrading || s.hasPendingUpgrade(walletID):
 		return stdserver.WalletAdminOperation{}, func(w http.ResponseWriter) {
 			writeApplicationError(w, http.StatusConflict, stdserver.CONFLICT,
 				stdserver.ApplicationErrorCodeWalletUpgradeInProgress, "an upgrade of the wallet is in flight")
 		}
-	case s.hasPendingAdminOperation(walletId):
+	case s.hasPendingAdminOperation(walletID):
 		return stdserver.WalletAdminOperation{}, func(w http.ResponseWriter) {
 			// Uncoded 409, as courier: the in-flight guard is cross-kind.
 			writeConflictError(w, "an administrative operation of the wallet is in flight; wait for it to resolve")
@@ -1365,7 +1365,7 @@ func (s *MockServer) admitWalletAdminOperation(walletId openapiTypes.UUID, reque
 	opStatus := stdserver.OperationStatusAccepted
 	adminOp := stdserver.WalletAdminOperation{
 		AdminOperationId: uuid.New(),
-		WalletId:         walletId,
+		WalletId:         walletID,
 		Capability:       request.Capability,
 		Arguments:        request.Arguments,
 		AuthorizedKey:    mockAuthorizedKey(s.wallets[walletIdx]),
@@ -1690,12 +1690,12 @@ func mockAuthorizedKey(wallet stdserver.Wallet) stdserver.EthereumAddress {
 
 // completeWalletUpgrade transitions a pending upgrade to "succeeded" and moves
 // the wallet onto the target version.
-func (s *MockServer) completeWalletUpgrade(upgradeId uuid.UUID) {
+func (s *MockServer) completeWalletUpgrade(upgradeID uuid.UUID) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
 	for i, up := range s.upgrades {
-		if up.UpgradeId != upgradeId || up.Outcome != stdserver.WalletUpgradeOutcomePending {
+		if up.UpgradeId != upgradeID || up.Outcome != stdserver.WalletUpgradeOutcomePending {
 			continue
 		}
 		now := time.Now().Unix()
@@ -1715,12 +1715,12 @@ func (s *MockServer) completeWalletUpgrade(upgradeId uuid.UUID) {
 }
 
 // completeWalletAdminOperation transitions a pending admin operation to "succeeded".
-func (s *MockServer) completeWalletAdminOperation(adminOperationId uuid.UUID) {
+func (s *MockServer) completeWalletAdminOperation(adminOperationID uuid.UUID) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
 	for i, op := range s.adminOps {
-		if op.AdminOperationId == adminOperationId && op.Outcome == stdserver.WalletUpgradeOutcomePending {
+		if op.AdminOperationId == adminOperationID && op.Outcome == stdserver.WalletUpgradeOutcomePending {
 			now := time.Now().Unix()
 			opStatus := stdserver.OperationStatusConfirmed
 			s.adminOps[i].Outcome = stdserver.WalletUpgradeOutcomeSucceeded

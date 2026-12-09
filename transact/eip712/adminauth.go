@@ -136,7 +136,7 @@ func messageValue(fieldType string, raw any) (any, error) {
 		}
 		b, err := hexutil.Decode(s)
 		if err != nil {
-			return nil, fmt.Errorf("%w: %s field: %v", ErrInvalidArgumentValue, fieldType, err)
+			return nil, fmt.Errorf("%w: %s field: %w", ErrInvalidArgumentValue, fieldType, err)
 		}
 		if fieldType == "bytes" {
 			return b, nil

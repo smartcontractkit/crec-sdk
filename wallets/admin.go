@@ -415,7 +415,7 @@ func (c *Client) signRelay(
 	// The packer's argument checks are stricter than the EIP-712 encoder's, so
 	// run them with a placeholder signature before the owner signs: a rejection
 	// after signing would leave a live authorization behind an error.
-	if _, err := pack(authOpID, deadline, nil); err != nil {
+	if _, err = pack(authOpID, deadline, nil); err != nil {
 		return noAuth, noOp, err
 	}
 
@@ -505,6 +505,8 @@ func awaitOutcome[T any](
 		}
 		state, failureReason := outcome(res)
 		switch state {
+		case apiClient.WalletUpgradeOutcomePending:
+			// Not settled yet: keep polling.
 		case apiClient.WalletUpgradeOutcomeSucceeded:
 			return res, nil
 		case apiClient.WalletUpgradeOutcomeFailed:

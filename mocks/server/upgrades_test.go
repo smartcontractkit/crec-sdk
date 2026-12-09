@@ -211,11 +211,11 @@ func (m *mockTestClient) buildAdminOpSubmission(
 
 // awaitMockUpgrade polls the upgrade until its outcome is terminal,
 // synchronizing on the public read instead of sleeping a fixed duration.
-func awaitMockUpgrade(t *testing.T, c *apiClient.ClientWithResponses, walletId, upgradeId uuid.UUID) *apiClient.WalletUpgrade {
+func awaitMockUpgrade(t *testing.T, c *apiClient.ClientWithResponses, walletID, upgradeID uuid.UUID) *apiClient.WalletUpgrade {
 	t.Helper()
 	deadline := time.Now().Add(5 * time.Second)
 	for {
-		resp, err := c.GetWalletUpgradeWithResponse(context.Background(), walletId, upgradeId)
+		resp, err := c.GetWalletUpgradeWithResponse(context.Background(), walletID, upgradeID)
 		if err != nil {
 			t.Fatalf("GetWalletUpgrade: %v", err)
 		}
@@ -224,7 +224,7 @@ func awaitMockUpgrade(t *testing.T, c *apiClient.ClientWithResponses, walletId, 
 			return resp.JSON200
 		}
 		if time.Now().After(deadline) {
-			t.Fatalf("upgrade %s did not reach a terminal outcome", upgradeId)
+			t.Fatalf("upgrade %s did not reach a terminal outcome", upgradeID)
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
@@ -232,11 +232,11 @@ func awaitMockUpgrade(t *testing.T, c *apiClient.ClientWithResponses, walletId, 
 
 // awaitMockAdminOperation polls the administrative operation until its outcome
 // is terminal.
-func awaitMockAdminOperation(t *testing.T, c *apiClient.ClientWithResponses, walletId, adminOperationId uuid.UUID) *apiClient.WalletAdminOperation {
+func awaitMockAdminOperation(t *testing.T, c *apiClient.ClientWithResponses, walletID, adminOperationID uuid.UUID) *apiClient.WalletAdminOperation {
 	t.Helper()
 	deadline := time.Now().Add(5 * time.Second)
 	for {
-		resp, err := c.GetWalletAdminOperationWithResponse(context.Background(), walletId, adminOperationId)
+		resp, err := c.GetWalletAdminOperationWithResponse(context.Background(), walletID, adminOperationID)
 		if err != nil {
 			t.Fatalf("GetWalletAdminOperation: %v", err)
 		}
@@ -245,7 +245,7 @@ func awaitMockAdminOperation(t *testing.T, c *apiClient.ClientWithResponses, wal
 			return resp.JSON200
 		}
 		if time.Now().After(deadline) {
-			t.Fatalf("admin operation %s did not reach a terminal outcome", adminOperationId)
+			t.Fatalf("admin operation %s did not reach a terminal outcome", adminOperationID)
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
@@ -305,11 +305,11 @@ func TestMockServer_WalletVersions_Upgrades_AdminOperations(t *testing.T) {
 	if wallet.ImplementationVersion == nil || *wallet.ImplementationVersion != mockDefaultWalletTypeVersion {
 		t.Fatalf("wallet not created on the default version: %+v", wallet.ImplementationVersion)
 	}
-	walletId := wallet.WalletId
+	walletID := wallet.WalletId
 
 	// Upgrade: signed, packed and accepted in flight, then settles asynchronously
 	upgradeReq := m.buildUpgradeSubmission(t, wallet, mockNextWalletTypeVersion, mockNextImplementationAddress, 2, 1)
-	upgrade, err := m.client.CreateWalletUpgradeWithResponse(ctx, walletId, upgradeReq)
+	upgrade, err := m.client.CreateWalletUpgradeWithResponse(ctx, walletID, upgradeReq)
 	if err != nil {
 		t.Fatalf("CreateWalletUpgrade: %v", err)
 	}
@@ -324,7 +324,7 @@ func TestMockServer_WalletVersions_Upgrades_AdminOperations(t *testing.T) {
 	}
 
 	// A second upgrade while one is in flight conflicts
-	racing, err := m.client.CreateWalletUpgradeWithResponse(ctx, walletId,
+	racing, err := m.client.CreateWalletUpgradeWithResponse(ctx, walletID,
 		m.buildUpgradeSubmission(t, wallet, mockNextWalletTypeVersion, mockNextImplementationAddress, 4, 3))
 	if err != nil {
 		t.Fatalf("CreateWalletUpgrade racing: %v", err)
@@ -334,7 +334,7 @@ func TestMockServer_WalletVersions_Upgrades_AdminOperations(t *testing.T) {
 		t.Fatalf("expected 409 upgrade in progress, got %d %+v", racing.StatusCode(), racing.JSON409)
 	}
 
-	upgrades, err := m.client.ListWalletUpgradesWithResponse(ctx, walletId, nil)
+	upgrades, err := m.client.ListWalletUpgradesWithResponse(ctx, walletID, nil)
 	if err != nil {
 		t.Fatalf("ListWalletUpgrades: %v", err)
 	}
@@ -342,12 +342,12 @@ func TestMockServer_WalletVersions_Upgrades_AdminOperations(t *testing.T) {
 		t.Fatalf("unexpected upgrades list response")
 	}
 
-	settled := awaitMockUpgrade(t, m.client, walletId, upgrade.JSON202.UpgradeId)
+	settled := awaitMockUpgrade(t, m.client, walletID, upgrade.JSON202.UpgradeId)
 	if settled.Outcome != apiClient.WalletUpgradeOutcomeSucceeded {
 		t.Fatalf("upgrade should have succeeded, got %+v", settled)
 	}
 	// The wallet moved onto the target version
-	after, err := m.client.GetWalletWithResponse(ctx, walletId)
+	after, err := m.client.GetWalletWithResponse(ctx, walletID)
 	if err != nil {
 		t.Fatalf("GetWallet: %v", err)
 	}
@@ -377,7 +377,7 @@ func TestMockServer_WalletVersions_Upgrades_AdminOperations(t *testing.T) {
 		"signer":  "0x9f644089295bfa1402231508116aaac15c3d7c87",
 		"allowed": true,
 	}
-	adminOp, err := m.client.CreateWalletAdminOperationWithResponse(ctx, walletId,
+	adminOp, err := m.client.CreateWalletAdminOperationWithResponse(ctx, walletID,
 		m.buildAdminOpSubmission(t, wallet, *setSignerAllowed, "setSignerAllowed", arguments, 6, 5))
 	if err != nil {
 		t.Fatalf("CreateWalletAdminOperation: %v", err)
@@ -389,12 +389,12 @@ func TestMockServer_WalletVersions_Upgrades_AdminOperations(t *testing.T) {
 		t.Fatalf("admin operation should start pending, got %q", adminOp.JSON202.Outcome)
 	}
 
-	settledOp := awaitMockAdminOperation(t, m.client, walletId, adminOp.JSON202.AdminOperationId)
+	settledOp := awaitMockAdminOperation(t, m.client, walletID, adminOp.JSON202.AdminOperationId)
 	if settledOp.Outcome != apiClient.WalletUpgradeOutcomeSucceeded {
 		t.Fatalf("admin operation should have succeeded, got %+v", settledOp)
 	}
 
-	adminOps, err := m.client.ListWalletAdminOperationsWithResponse(ctx, walletId, nil)
+	adminOps, err := m.client.ListWalletAdminOperationsWithResponse(ctx, walletID, nil)
 	if err != nil {
 		t.Fatalf("ListWalletAdminOperations: %v", err)
 	}
@@ -410,7 +410,7 @@ func TestMockServer_UpgradeRejections(t *testing.T) {
 	ctx := context.Background()
 
 	wallet := m.createWallet(t, mockSepoliaChainSelector)
-	walletId := wallet.WalletId
+	walletID := wallet.WalletId
 
 	cases := []struct {
 		name       string
@@ -472,7 +472,7 @@ func TestMockServer_UpgradeRejections(t *testing.T) {
 			req := m.buildUpgradeSubmission(t, wallet, mockNextWalletTypeVersion, mockNextImplementationAddress,
 				time.Now().UnixNano()+100, time.Now().UnixNano()+200)
 			tc.mutate(&req)
-			resp, err := m.client.CreateWalletUpgradeWithResponse(ctx, walletId, req)
+			resp, err := m.client.CreateWalletUpgradeWithResponse(ctx, walletID, req)
 			if err != nil {
 				t.Fatalf("CreateWalletUpgrade: %v", err)
 			}
@@ -509,7 +509,7 @@ func TestMockServer_UpgradeRejections(t *testing.T) {
 	})
 
 	t.Run("UpgradeNotFound", func(t *testing.T) {
-		resp, err := m.client.GetWalletUpgradeWithResponse(ctx, walletId, uuid.New())
+		resp, err := m.client.GetWalletUpgradeWithResponse(ctx, walletID, uuid.New())
 		if err != nil {
 			t.Fatalf("GetWalletUpgrade: %v", err)
 		}
@@ -528,18 +528,18 @@ func TestMockServer_AdminOperationRejections(t *testing.T) {
 
 	// A wallet on the default version publishes no capabilities.
 	wallet := m.createWallet(t, mockSepoliaChainSelector)
-	walletId := wallet.WalletId
+	walletID := wallet.WalletId
 
 	// Upgrade it to the version that publishes capabilities.
 	upgradeReq := m.buildUpgradeSubmission(t, wallet, mockNextWalletTypeVersion, mockNextImplementationAddress, 12, 11)
-	upgrade, err := m.client.CreateWalletUpgradeWithResponse(ctx, walletId, upgradeReq)
+	upgrade, err := m.client.CreateWalletUpgradeWithResponse(ctx, walletID, upgradeReq)
 	if err != nil {
 		t.Fatalf("CreateWalletUpgrade: %v", err)
 	}
 	if upgrade.StatusCode() != http.StatusAccepted {
 		t.Fatalf("upgrade rejected: %s", string(upgrade.Body))
 	}
-	awaitMockUpgrade(t, m.client, walletId, upgrade.JSON202.UpgradeId)
+	awaitMockUpgrade(t, m.client, walletID, upgrade.JSON202.UpgradeId)
 
 	upgraded, err := m.client.GetWalletTypeVersionWithResponse(ctx, apiClient.WalletTypeECDSA, mockNextWalletTypeVersion)
 	if err != nil || upgraded.JSON200 == nil {
@@ -579,7 +579,7 @@ func TestMockServer_AdminOperationRejections(t *testing.T) {
 		req := m.buildAdminOpSubmission(t, wallet, attachDescriptor, "attachPolicyEngine", map[string]any{
 			"policyEngine": "0x8c4f38de2a76735e4ae96a05a980ab46000f1c09",
 		}, 14, 13)
-		resp, err := m.client.CreateWalletAdminOperationWithResponse(ctx, walletId, req)
+		resp, err := m.client.CreateWalletAdminOperationWithResponse(ctx, walletID, req)
 		if err != nil {
 			t.Fatalf("CreateWalletAdminOperation: %v", err)
 		}
@@ -594,7 +594,7 @@ func TestMockServer_AdminOperationRejections(t *testing.T) {
 		// The submitted arguments no longer name exactly the capability's
 		// parameters: the packed call could not be the one the owner signed.
 		delete(req.Arguments, "allowed")
-		resp, err := m.client.CreateWalletAdminOperationWithResponse(ctx, walletId, req)
+		resp, err := m.client.CreateWalletAdminOperationWithResponse(ctx, walletID, req)
 		if err != nil {
 			t.Fatalf("CreateWalletAdminOperation: %v", err)
 		}
@@ -607,7 +607,7 @@ func TestMockServer_AdminOperationRejections(t *testing.T) {
 	t.Run("CalldataMismatch", func(t *testing.T) {
 		req := m.buildAdminOpSubmission(t, wallet, descriptor, "setSignerAllowed", validArgs(), 18, 17)
 		req.Operation.Transactions[0].Data = "0xdeadbeef"
-		resp, err := m.client.CreateWalletAdminOperationWithResponse(ctx, walletId, req)
+		resp, err := m.client.CreateWalletAdminOperationWithResponse(ctx, walletID, req)
 		if err != nil {
 			t.Fatalf("CreateWalletAdminOperation: %v", err)
 		}
@@ -618,7 +618,7 @@ func TestMockServer_AdminOperationRejections(t *testing.T) {
 	})
 
 	t.Run("AdminOperationNotFound", func(t *testing.T) {
-		resp, err := m.client.GetWalletAdminOperationWithResponse(ctx, walletId, uuid.New())
+		resp, err := m.client.GetWalletAdminOperationWithResponse(ctx, walletID, uuid.New())
 		if err != nil {
 			t.Fatalf("GetWalletAdminOperation: %v", err)
 		}

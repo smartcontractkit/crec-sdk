@@ -2,6 +2,7 @@ package wallets
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"testing"
 	"time"
@@ -335,7 +336,7 @@ func TestClient_UpgradeWallet_Behaviour(t *testing.T) {
 					Deadline:    time.Now().Add(time.Hour),
 				})
 				require.ErrorIs(t, err, tc.want)
-				if tc.want == ErrTargetTypeMismatch {
+				if errors.Is(tc.want, ErrTargetTypeMismatch) {
 					require.ErrorIs(t, err, apierror.ErrWalletUpgradeTypeMismatch)
 				}
 				assert.Zero(t, owner.calls.Load(), "owner must not sign a submission that is rejected")

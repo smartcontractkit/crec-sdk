@@ -2,7 +2,6 @@ package wallets
 
 import (
 	"context"
-	"errors"
 	"log/slog"
 	"testing"
 
@@ -73,7 +72,7 @@ func TestClient_ListTypeVersions(t *testing.T) {
 
 		versions, hasMore, err := client.ListTypeVersions(context.Background(), "", ListTypeVersionsInput{})
 		require.Error(t, err)
-		assert.True(t, errors.Is(err, ErrWalletTypeRequired))
+		require.ErrorIs(t, err, ErrWalletTypeRequired)
 		assert.Nil(t, versions)
 		assert.False(t, hasMore)
 	})

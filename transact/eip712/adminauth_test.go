@@ -56,8 +56,8 @@ func TestAdminAuthorizationContractVectors(t *testing.T) {
 	require.NotEmpty(t, vectors.Vectors, "test vectors must not be empty")
 
 	// The SDK's domain constants are the contracts' CLLSmartAccount domain.
-	assert.Equal(t, vectors.Domain.Name, "CLLSmartAccount")
-	assert.Equal(t, vectors.Domain.Version, "1")
+	assert.Equal(t, "CLLSmartAccount", vectors.Domain.Name)
+	assert.Equal(t, "1", vectors.Domain.Version)
 
 	for i, v := range vectors.Vectors {
 		name := fmt.Sprintf("%d-%s-%s", i, v.Capability, v.WalletAddress)
