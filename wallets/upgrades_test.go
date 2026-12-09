@@ -284,3 +284,79 @@ func TestClient_ResolveUpgradeTarget_And_UpgradeWallet(t *testing.T) {
 		require.ErrorIs(t, err, ErrDeadlineRequired)
 	})
 }
+
+func TestClient_UpgradeWallet_Behaviour(t *testing.T) {
+	t.Run("TimeoutReturnsSubmittedUpgradeAndResumes", func(t *testing.T) {
+		env := setupMockEnv(t)
+		wallet := env.createWallet(t)
+		ctx := context.Background()
+		target, err := env.client.ResolveUpgradeTarget(ctx, wallet.WalletId, "2025.09.0")
+		require.NoError(t, err)
+
+		// The mock settles 50ms after submission, well past this timeout.
+		upgrade, err := env.client.UpgradeWallet(ctx, wallet.WalletId, target, AdminOptions{
+			OwnerSigner:  env.signer,
+			Deadline:     time.Now().Add(time.Hour),
+			PollInterval: time.Millisecond,
+			PollTimeout:  time.Millisecond,
+		})
+		require.ErrorIs(t, err, ErrAwaitTimeout)
+		require.NotNil(t, upgrade)
+		require.NotEqual(t, uuid.Nil, upgrade.UpgradeId)
+
+		settled, err := env.client.AwaitUpgrade(ctx, wallet.WalletId, upgrade.UpgradeId, 10*time.Millisecond, 5*time.Second)
+		require.NoError(t, err)
+		assert.Equal(t, apiClient.WalletUpgradeOutcomeSucceeded, settled.Outcome)
+	})
+
+	t.Run("RejectsBeforeSigning", func(t *testing.T) {
+		env := setupMockEnv(t)
+		wallet := env.createWallet(t)
+		target, err := env.client.ResolveUpgradeTarget(context.Background(), wallet.WalletId, "2025.09.0")
+		require.NoError(t, err)
+
+		cases := map[string]struct {
+			mutate func(UpgradeTarget) *UpgradeTarget
+			want   error
+		}{
+			"EmptyVersion": {
+				func(tg UpgradeTarget) *UpgradeTarget { tg.Version = ""; return &tg }, ErrTargetVersionRequired},
+			"InvalidImplementationAddress": {
+				func(tg UpgradeTarget) *UpgradeTarget { tg.ImplementationAddress = "0xnot-an-address"; return &tg }, ErrInvalidImplementationAddress},
+			"TargetTypeMismatch": {
+				func(tg UpgradeTarget) *UpgradeTarget { tg.WalletType = "rsa"; return &tg }, ErrTargetTypeMismatch},
+		}
+		for name, tc := range cases {
+			t.Run(name, func(t *testing.T) {
+				owner := &countingSigner{inner: env.signer}
+				_, err := env.client.UpgradeWallet(context.Background(), wallet.WalletId, tc.mutate(*target), AdminOptions{
+					OwnerSigner: owner,
+					Deadline:    time.Now().Add(time.Hour),
+				})
+				require.ErrorIs(t, err, tc.want)
+				assert.Zero(t, owner.calls.Load(), "owner must not sign a submission that is rejected")
+			})
+		}
+	})
+
+	t.Run("OperationSignerOverride", func(t *testing.T) {
+		env := setupMockEnv(t)
+		wallet := env.createWallet(t)
+		ctx := context.Background()
+		target, err := env.client.ResolveUpgradeTarget(ctx, wallet.WalletId, "2025.09.0")
+		require.NoError(t, err)
+
+		owner := &countingSigner{inner: env.signer}
+		operator := &countingSigner{inner: env.signer}
+		_, err = env.client.UpgradeWallet(ctx, wallet.WalletId, target, AdminOptions{
+			OwnerSigner:     owner,
+			OperationSigner: operator,
+			Deadline:        time.Now().Add(time.Hour),
+			PollInterval:    10 * time.Millisecond,
+			PollTimeout:     5 * time.Second,
+		})
+		require.NoError(t, err)
+		assert.Equal(t, int32(1), owner.calls.Load(), "owner signs only the authorization")
+		assert.Equal(t, int32(1), operator.calls.Load(), "operation signer signs only the relaying operation")
+	})
+}

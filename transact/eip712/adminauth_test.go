@@ -1,7 +1,9 @@
 package eip712
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"math/big"
 	"os"
@@ -13,6 +15,8 @@ import (
 	"github.com/ethereum/go-ethereum/signer/core/apitypes"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/smartcontractkit/crec-sdk/transact/signer"
 )
 
 // adminAuthorizationVectors mirrors the JSON published by chainlink-smart-accounts
@@ -104,5 +108,89 @@ func TestAdminAuthorizationContractVectors(t *testing.T) {
 			sig[64] += 27
 			assert.Equal(t, v.Signature, "0x"+common.Bytes2Hex(sig), "signature mismatch")
 		})
+	}
+}
+
+// recordingTypedDataSigner stands in for a custody provider that signs the
+// typed data itself; it records what it was handed.
+type recordingTypedDataSigner struct {
+	got *signer.TypedData
+}
+
+func (r *recordingTypedDataSigner) Sign(context.Context, []byte) ([]byte, error) {
+	return nil, errors.New("digest signing must not be used for a TypedDataSigner")
+}
+
+func (r *recordingTypedDataSigner) SignTypedData(_ context.Context, td *signer.TypedData) ([]byte, error) {
+	r.got = td
+	return []byte{0x01}, nil
+}
+
+func TestSignAdminAuthorization_TypedDataSigner(t *testing.T) {
+	const sepoliaSelector = "16015286601757825753"
+	wallet := common.HexToAddress("0x9f644089295bfa1402231508116aaac15c3d7c87")
+	auth := &AdminAuthorization{
+		EIP712Type: "Probe(address target,bytes data,bytes4 selector,uint256 opId,uint256 deadline)",
+		Arguments: map[string]any{
+			"target":   "0x9fe46736679d2d9a65f0992f2272de9f3c7fa6e0",
+			"data":     "0xdeadbeef",
+			"selector": "0x12345678",
+		},
+		OpID:     big.NewInt(7),
+		Deadline: big.NewInt(1_900_000_000),
+	}
+	h, err := NewHandler(nil)
+	require.NoError(t, err)
+
+	rec := &recordingTypedDataSigner{}
+	hash, sig, err := h.SignAdminAuthorization(context.Background(), auth, rec, wallet, sepoliaSelector)
+	require.NoError(t, err)
+	assert.Equal(t, []byte{0x01}, sig)
+
+	// The returned hash is the digest of the same typed data the custodian saw.
+	wantHash, err := h.HashAdminAuthorization(auth, wallet, sepoliaSelector)
+	require.NoError(t, err)
+	assert.Equal(t, wantHash, hash)
+
+	td := rec.got
+	require.NotNil(t, td)
+	assert.Equal(t, "Probe", td.PrimaryType)
+	assert.Equal(t, int64(11155111), td.Domain.ChainID)
+	assert.Equal(t, wallet.Hex(), td.Domain.VerifyingContract)
+	assert.Equal(t, "CLLSmartAccount", td.Domain.Name)
+	assert.Len(t, td.Types["EIP712Domain"], 4)
+	assert.Len(t, td.Types["Probe"], 5)
+
+	// The custodian view is JSON: dynamic and fixed bytes render as 0x hex.
+	assert.Equal(t, "0xdeadbeef", td.Message["data"])
+	assert.Equal(t, "0x12345678", td.Message["selector"])
+	assert.Equal(t, "7", td.Message["opId"])
+	assert.Equal(t, "1900000000", td.Message["deadline"])
+}
+
+func TestHashAdminAuthorization_ArgumentErrors(t *testing.T) {
+	const sepoliaSelector = "16015286601757825753"
+	wallet := common.HexToAddress("0x9f644089295bfa1402231508116aaac15c3d7c87")
+	h, err := NewHandler(nil)
+	require.NoError(t, err)
+
+	newAuth := func(args map[string]any) *AdminAuthorization {
+		return &AdminAuthorization{
+			EIP712Type: UpgradeAuthorizationType,
+			Arguments:  args,
+			OpID:       big.NewInt(1),
+			Deadline:   big.NewInt(1_900_000_000),
+		}
+	}
+
+	_, err = h.HashAdminAuthorization(newAuth(map[string]any{}), wallet, sepoliaSelector)
+	require.ErrorIs(t, err, ErrMissingArgument)
+
+	for _, reserved := range []string{"opId", "deadline"} {
+		_, err = h.HashAdminAuthorization(newAuth(map[string]any{
+			"newImplementation": "0x9fe46736679d2d9a65f0992f2272de9f3c7fa6e0",
+			reserved:            "1",
+		}), wallet, sepoliaSelector)
+		require.ErrorIs(t, err, ErrReservedArgument, reserved)
 	}
 }

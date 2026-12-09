@@ -12,6 +12,7 @@ import (
 	apiClient "github.com/smartcontractkit/crec-api-go/client"
 
 	"github.com/smartcontractkit/crec-sdk/apierror"
+	"github.com/smartcontractkit/crec-sdk/transact/adminop"
 )
 
 // upgradeToLatest upgrades the test wallet to the capability-publishing
@@ -210,5 +211,85 @@ func TestClient_SubmitAdminOperation(t *testing.T) {
 				Deadline:    time.Now().Add(time.Hour),
 			})
 		require.ErrorIs(t, err, ErrCapabilityNotPublished)
+	})
+}
+
+func TestClient_SubmitAdminOperation_Behaviour(t *testing.T) {
+	validArgs := func() map[string]any {
+		return map[string]any{
+			"signer":  "0x9f644089295bfa1402231508116aaac15c3d7c87",
+			"allowed": true,
+		}
+	}
+
+	t.Run("RejectsBeforeSigning", func(t *testing.T) {
+		env := setupMockEnv(t)
+		wallet := env.createWallet(t)
+		upgradeToLatest(t, env, wallet)
+
+		cases := map[string]struct {
+			args map[string]any
+			want error
+		}{
+			"NilArguments": {nil, ErrArgumentsRequired},
+			"MixedCaseAddress": {map[string]any{
+				"signer": "0x9F644089295BFA1402231508116AAAC15C3D7C87", "allowed": true,
+			}, adminop.ErrArgumentMismatch},
+			"ExtraArgument": {func() map[string]any {
+				a := validArgs()
+				a["extra"] = "1"
+				return a
+			}(), adminop.ErrArgumentMismatch},
+			"MissingArgument": {map[string]any{"allowed": true}, adminop.ErrArgumentMismatch},
+		}
+		for name, tc := range cases {
+			t.Run(name, func(t *testing.T) {
+				owner := &countingSigner{inner: env.signer}
+				_, err := env.client.SubmitAdminOperation(context.Background(), wallet.WalletId, "setSignerAllowed",
+					tc.args, AdminOptions{OwnerSigner: owner, Deadline: time.Now().Add(time.Hour)})
+				require.ErrorIs(t, err, tc.want)
+				assert.Zero(t, owner.calls.Load(), "owner must not sign a submission that is rejected")
+			})
+		}
+	})
+
+	t.Run("NoVersionRecorded", func(t *testing.T) {
+		env := setupMockEnv(t)
+		// The mock records no default version on a chain it deploys nothing to.
+		other, err := env.client.Create(context.Background(), CreateInput{
+			Name:               "no-version-" + uuid8(),
+			ChainSelector:      "1338",
+			WalletOwnerAddress: env.address.Hex(),
+			WalletType:         apiClient.WalletTypeECDSA,
+			Configuration:      apiClient.WalletConfiguration{},
+		})
+		require.NoError(t, err)
+
+		_, err = env.client.SubmitAdminOperation(context.Background(), other.WalletId, "setSignerAllowed",
+			validArgs(), AdminOptions{OwnerSigner: env.signer, Deadline: time.Now().Add(time.Hour)})
+		require.ErrorIs(t, err, ErrNoVersionRecorded)
+	})
+
+	t.Run("TimeoutReturnsSubmittedOperationAndResumes", func(t *testing.T) {
+		env := setupMockEnv(t)
+		wallet := env.createWallet(t)
+		upgradeToLatest(t, env, wallet)
+		ctx := context.Background()
+
+		adminOp, err := env.client.SubmitAdminOperation(ctx, wallet.WalletId, "setSignerAllowed", validArgs(),
+			AdminOptions{
+				OwnerSigner:  env.signer,
+				Deadline:     time.Now().Add(time.Hour),
+				PollInterval: time.Millisecond,
+				PollTimeout:  time.Millisecond,
+			})
+		require.ErrorIs(t, err, ErrAwaitTimeout)
+		require.NotNil(t, adminOp)
+		require.NotEqual(t, uuid.Nil, adminOp.AdminOperationId)
+
+		settled, err := env.client.AwaitAdminOperation(ctx, wallet.WalletId, adminOp.AdminOperationId,
+			10*time.Millisecond, 5*time.Second)
+		require.NoError(t, err)
+		assert.Equal(t, apiClient.WalletUpgradeOutcomeSucceeded, settled.Outcome)
 	})
 }
