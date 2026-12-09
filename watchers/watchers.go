@@ -250,7 +250,7 @@ func (c *Client) CreateWithService(
 	}
 
 	var createWatcherReq apiClient.CreateWatcher
-	if err := createWatcherReq.FromCreateWatcherWithService(createWatcherWithService); err != nil {
+	if err = createWatcherReq.FromCreateWatcherWithService(createWatcherWithService); err != nil {
 		c.logger.Error("Failed to create watcher request", "error", err)
 		return nil, fmt.Errorf("%w: %w", ErrCreateWatcherRequest, err)
 	}
@@ -381,7 +381,7 @@ func (c *Client) CreateWithABI(ctx context.Context, channelID uuid.UUID, input C
 	}
 
 	var createWatcherReq apiClient.CreateWatcher
-	if err := createWatcherReq.FromCreateWatcherWithABI(createWatcherWithABI); err != nil {
+	if err = createWatcherReq.FromCreateWatcherWithABI(createWatcherWithABI); err != nil {
 		c.logger.Error("Failed to create watcher request", "error", err)
 		return nil, fmt.Errorf("%w: %w", ErrCreateWatcherRequest, err)
 	}

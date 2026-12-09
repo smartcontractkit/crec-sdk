@@ -62,7 +62,7 @@ func TestKMSSignerIntegration(t *testing.T) {
 	chainID := big.NewInt(1337)
 	signer := types.NewEIP155Signer(chainID)
 
-	signedTx, err := signTransactionWithKMS(tx, signer, kmsSigner, ctx)
+	signedTx, err := signTransactionWithKMS(ctx, tx, signer, kmsSigner)
 	require.NoError(t, err, "Failed to sign transaction with KMS")
 
 	err = sim.Client().SendTransaction(ctx, signedTx)
@@ -80,7 +80,7 @@ func TestKMSSignerIntegration(t *testing.T) {
 	require.Equal(t, big.NewInt(50000000000000000), targetBalance, "Target should have received 0.05 ETH")
 }
 
-func signTransactionWithKMS(tx *types.Transaction, signer types.Signer, kmsSigner *Signer, ctx context.Context) (*types.Transaction, error) {
+func signTransactionWithKMS(ctx context.Context, tx *types.Transaction, signer types.Signer, kmsSigner *Signer) (*types.Transaction, error) {
 	hash := signer.Hash(tx)
 
 	signature, err := kmsSigner.Sign(ctx, hash.Bytes())

@@ -10,6 +10,7 @@ import (
 
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/ethereum/go-ethereum/signer/core/apitypes"
+
 	chainselectors "github.com/smartcontractkit/chain-selectors"
 
 	"github.com/smartcontractkit/crec-sdk/transact/signer"
@@ -101,12 +102,12 @@ func (h *Handler) HashOperation(op *types.Operation, chainSelector string) (comm
 	if chainFamily != chainselectors.FamilyEVM {
 		return common.Hash{}, fmt.Errorf("%w: %s", ErrUnsupportedChainFamily, chainFamily)
 	}
-	chainId, err := chainselectors.GetChainIDFromSelector(chainSelectorUint)
+	chainID, err := chainselectors.GetChainIDFromSelector(chainSelectorUint)
 	if err != nil {
 		return common.Hash{}, fmt.Errorf("%w: %w", ErrGetChainID, err)
 	}
 
-	typedData, err := op.TypedData(chainId)
+	typedData, err := op.TypedData(chainID)
 	if err != nil {
 		return common.Hash{}, fmt.Errorf("%w: %w", ErrCreateTypedData, err)
 	}
@@ -143,9 +144,9 @@ func (h *Handler) SignOperation(
 
 	var sig []byte
 	if typedDataSigner, ok := s.(signer.TypedDataSigner); ok {
-		typedData, err := h.buildSignerTypedData(op, chainSelector)
-		if err != nil {
-			return common.Hash{}, nil, fmt.Errorf("%w: %w", ErrSignOperation, err)
+		typedData, buildErr := h.buildSignerTypedData(op, chainSelector)
+		if buildErr != nil {
+			return common.Hash{}, nil, fmt.Errorf("%w: %w", ErrSignOperation, buildErr)
 		}
 		sig, err = typedDataSigner.SignTypedData(ctx, typedData)
 		if err != nil {
@@ -201,16 +202,16 @@ func (h *Handler) buildSignerTypedData(op *types.Operation, chainSelector string
 	if chainFamily != chainselectors.FamilyEVM {
 		return nil, fmt.Errorf("%w: %s", ErrUnsupportedChainFamily, chainFamily)
 	}
-	chainIdStr, err := chainselectors.GetChainIDFromSelector(chainSelectorUint)
+	chainIDStr, err := chainselectors.GetChainIDFromSelector(chainSelectorUint)
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrGetChainID, err)
 	}
-	chainIdInt, err := strconv.ParseInt(chainIdStr, 10, 64)
+	chainIDInt, err := strconv.ParseInt(chainIDStr, 10, 64)
 	if err != nil {
-		return nil, fmt.Errorf("%w: %s", ErrInvalidChainIDString, chainIdStr)
+		return nil, fmt.Errorf("%w: %s", ErrInvalidChainIDString, chainIDStr)
 	}
 
-	domain := types.SmartAccountEIP712Domain(chainIdInt, op.Account)
+	domain := types.SmartAccountEIP712Domain(chainIDInt, op.Account)
 
 	message, err := op.EIP712Message()
 	if err != nil {
@@ -271,14 +272,14 @@ func GetChainIDFromSelector(chainSelector string) (*big.Int, error) {
 	if chainFamily != chainselectors.FamilyEVM {
 		return nil, fmt.Errorf("%w: %s", ErrUnsupportedChainFamily, chainFamily)
 	}
-	chainIdStr, err := chainselectors.GetChainIDFromSelector(chainSelectorUint)
+	chainIDStr, err := chainselectors.GetChainIDFromSelector(chainSelectorUint)
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrGetChainID, err)
 	}
-	chainId := new(big.Int)
-	chainId, ok := chainId.SetString(chainIdStr, 10)
+	chainID := new(big.Int)
+	chainID, ok := chainID.SetString(chainIDStr, 10)
 	if !ok {
-		return nil, fmt.Errorf("%w: %s", ErrInvalidChainIDString, chainIdStr)
+		return nil, fmt.Errorf("%w: %s", ErrInvalidChainIDString, chainIDStr)
 	}
-	return chainId, nil
+	return chainID, nil
 }

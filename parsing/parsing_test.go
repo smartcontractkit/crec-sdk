@@ -4,8 +4,9 @@ import (
 	"math/big"
 	"testing"
 
-	"github.com/smartcontractkit/crec-sdk/parsing"
 	"github.com/stretchr/testify/require"
+
+	"github.com/smartcontractkit/crec-sdk/parsing"
 )
 
 func TestParsing_ScientificNotationToBigInt(t *testing.T) {

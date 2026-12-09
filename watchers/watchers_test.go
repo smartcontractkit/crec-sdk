@@ -3,7 +3,6 @@ package watchers
 import (
 	"context"
 	"errors"
-	"fmt"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -66,7 +65,7 @@ func TestNewClient(t *testing.T) {
 
 		require.Error(t, err)
 		assert.Nil(t, client)
-		assert.True(t, errors.Is(err, ErrOptionsRequired), "Expected ErrOptionsRequired, got: %v", err)
+		assert.ErrorIs(t, err, ErrOptionsRequired, "Expected ErrOptionsRequired, got: %v", err)
 	})
 
 	t.Run("NilAPIClient", func(t *testing.T) {
@@ -78,7 +77,7 @@ func TestNewClient(t *testing.T) {
 
 		require.Error(t, err)
 		assert.Nil(t, client)
-		assert.True(t, errors.Is(err, ErrAPIClientRequired), "Expected ErrAPIClientRequired, got: %v", err)
+		assert.ErrorIs(t, err, ErrAPIClientRequired, "Expected ErrAPIClientRequired, got: %v", err)
 	})
 
 	t.Run("DefaultLogger", func(t *testing.T) {
@@ -138,50 +137,50 @@ func TestIsTransientError(t *testing.T) {
 			// 5xx errors are transient
 			{
 				name:      "500InternalServerError",
-				err:       fmt.Errorf("failed to get watcher: unexpected status code 500"),
+				err:       errors.New("failed to get watcher: unexpected status code 500"),
 				transient: true,
 			},
 			{
 				name:      "502BadGateway",
-				err:       fmt.Errorf("request failed: status code: 502"),
+				err:       errors.New("request failed: status code: 502"),
 				transient: true,
 			},
 			{
 				name:      "503ServiceUnavailable",
-				err:       fmt.Errorf("failed to delete watcher: unexpected status code: 503"),
+				err:       errors.New("failed to delete watcher: unexpected status code: 503"),
 				transient: true,
 			},
 			{
 				name:      "504GatewayTimeout",
-				err:       fmt.Errorf("status code 504"),
+				err:       errors.New("status code 504"),
 				transient: true,
 			},
 			// 429 is transient (rate limiting)
 			{
 				name:      "429TooManyRequests",
-				err:       fmt.Errorf("rate limited: status code 429"),
+				err:       errors.New("rate limited: status code 429"),
 				transient: true,
 			},
 			// 4xx errors (except 429) are permanent
 			{
 				name:      "400BadRequest",
-				err:       fmt.Errorf("invalid request: status code 400"),
+				err:       errors.New("invalid request: status code 400"),
 				transient: false,
 			},
 			{
 				name:      "404NotFound",
-				err:       fmt.Errorf("watcher not found: status code 404"),
+				err:       errors.New("watcher not found: status code 404"),
 				transient: false,
 			},
 			{
 				name:      "409Conflict",
-				err:       fmt.Errorf("conflict: status code 409"),
+				err:       errors.New("conflict: status code 409"),
 				transient: false,
 			},
 			// 2xx/3xx are not errors, but if they appear in error messages, treat as permanent
 			{
 				name:      "200OK",
-				err:       fmt.Errorf("unexpected success: status code 200"),
+				err:       errors.New("unexpected success: status code 200"),
 				transient: false,
 			},
 		}
@@ -203,37 +202,37 @@ func TestIsTransientError(t *testing.T) {
 		}{
 			{
 				name:      "ConnectionRefused",
-				err:       fmt.Errorf("dial tcp: connection refused"),
+				err:       errors.New("dial tcp: connection refused"),
 				transient: true,
 			},
 			{
 				name:      "ConnectionReset",
-				err:       fmt.Errorf("read tcp: connection reset by peer"),
+				err:       errors.New("read tcp: connection reset by peer"),
 				transient: true,
 			},
 			{
 				name:      "Timeout",
-				err:       fmt.Errorf("request timeout"),
+				err:       errors.New("request timeout"),
 				transient: true,
 			},
 			{
 				name:      "EOF",
-				err:       fmt.Errorf("unexpected EOF"),
+				err:       errors.New("unexpected EOF"),
 				transient: true,
 			},
 			{
 				name:      "BrokenPipe",
-				err:       fmt.Errorf("write: broken pipe"),
+				err:       errors.New("write: broken pipe"),
 				transient: true,
 			},
 			{
 				name:      "NoSuchHost",
-				err:       fmt.Errorf("dial tcp: lookup api.example.com: no such host"),
+				err:       errors.New("dial tcp: lookup api.example.com: no such host"),
 				transient: true,
 			},
 			{
 				name:      "NetworkUnreachable",
-				err:       fmt.Errorf("network is unreachable"),
+				err:       errors.New("network is unreachable"),
 				transient: true,
 			},
 		}
@@ -294,7 +293,7 @@ func TestIsTransientError(t *testing.T) {
 
 	t.Run("UnknownErrors", func(t *testing.T) {
 		// Unknown errors should be treated as permanent (fail fast)
-		result := isTransientError(fmt.Errorf("some unknown error"))
+		result := isTransientError(errors.New("some unknown error"))
 		assert.False(t, result, "Unknown errors should be permanent to fail fast")
 	})
 }

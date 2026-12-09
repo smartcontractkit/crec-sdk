@@ -3,7 +3,6 @@ package watchers
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"io"
 	"net/http"
 	"testing"
@@ -32,14 +31,14 @@ func TestClient_CreateWithService(t *testing.T) {
 			assert.Equal(t, "Apikey test-api-key", r.Header.Get("Authorization"))
 
 			body, err := io.ReadAll(r.Body)
-			require.NoError(t, err)
+			assert.NoError(t, err)
 
 			var createReq apiClient.CreateWatcher
 			err = json.Unmarshal(body, &createReq)
-			require.NoError(t, err)
+			assert.NoError(t, err)
 
 			serviceWatcher, err := createReq.AsCreateWatcherWithService()
-			require.NoError(t, err)
+			assert.NoError(t, err)
 			assert.Equal(t, watcherName, serviceWatcher.Name)
 			assert.Equal(t, service, serviceWatcher.Service)
 			assert.Equal(t, chainSelector, serviceWatcher.ChainSelector)
@@ -54,7 +53,7 @@ func TestClient_CreateWithService(t *testing.T) {
 				Address:       address,
 				Status:        apiClient.WatcherStatusPending,
 			}
-			require.NoError(t, json.NewEncoder(w).Encode(response))
+			assert.NoError(t, json.NewEncoder(w).Encode(response))
 		}
 
 		client, server := setupTestClient(t, handler)
@@ -97,7 +96,7 @@ func TestClient_CreateWithService(t *testing.T) {
 
 		require.Error(t, err)
 		assert.Nil(t, watcher)
-		assert.True(t, errors.Is(err, ErrChannelIDRequired), "Expected ErrChannelIDRequired, got: %v", err)
+		assert.ErrorIs(t, err, ErrChannelIDRequired, "Expected ErrChannelIDRequired, got: %v", err)
 	})
 
 	t.Run("EmptyService", func(t *testing.T) {
@@ -119,7 +118,7 @@ func TestClient_CreateWithService(t *testing.T) {
 
 		require.Error(t, err)
 		assert.Nil(t, watcher)
-		assert.True(t, errors.Is(err, ErrServiceRequired), "Expected ErrServiceRequired, got: %v", err)
+		assert.ErrorIs(t, err, ErrServiceRequired, "Expected ErrServiceRequired, got: %v", err)
 	})
 
 	t.Run("EmptyAddress", func(t *testing.T) {
@@ -141,7 +140,7 @@ func TestClient_CreateWithService(t *testing.T) {
 
 		require.Error(t, err)
 		assert.Nil(t, watcher)
-		assert.True(t, errors.Is(err, ErrAddressRequired), "Expected ErrAddressRequired, got: %v", err)
+		assert.ErrorIs(t, err, ErrAddressRequired, "Expected ErrAddressRequired, got: %v", err)
 	})
 
 	t.Run("BadRequest", func(t *testing.T) {
@@ -150,7 +149,7 @@ func TestClient_CreateWithService(t *testing.T) {
 		handler := func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Content-Type", "application/json")
 			w.WriteHeader(http.StatusBadRequest)
-			require.NoError(t, json.NewEncoder(w).Encode(map[string]string{
+			assert.NoError(t, json.NewEncoder(w).Encode(map[string]string{
 				"error": "Invalid watcher configuration",
 			}))
 		}
@@ -169,7 +168,7 @@ func TestClient_CreateWithService(t *testing.T) {
 
 		require.Error(t, err)
 		assert.Nil(t, watcher)
-		assert.True(t, errors.Is(err, ErrCreateWatcherService), "Expected ErrCreateWatcherService, got: %v", err)
+		assert.ErrorIs(t, err, ErrCreateWatcherService, "Expected ErrCreateWatcherService, got: %v", err)
 	})
 
 	t.Run("Conflict_WatcherAlreadyExists", func(t *testing.T) {
@@ -179,7 +178,7 @@ func TestClient_CreateWithService(t *testing.T) {
 			w.Header().Set("Content-Type", "application/json")
 			w.WriteHeader(http.StatusConflict)
 			code := apiClient.ApplicationErrorCodeWatcherAlreadyExists
-			require.NoError(t, json.NewEncoder(w).Encode(apiClient.ApplicationError{
+			assert.NoError(t, json.NewEncoder(w).Encode(apiClient.ApplicationError{
 				Code:    &code,
 				Message: "watcher already exists for this channel",
 				Type:    apiClient.CONFLICT,
@@ -199,7 +198,7 @@ func TestClient_CreateWithService(t *testing.T) {
 
 		require.Error(t, err)
 		assert.Nil(t, watcher)
-		assert.ErrorIs(t, err, ErrCreateWatcherService)
+		require.ErrorIs(t, err, ErrCreateWatcherService)
 		assert.ErrorIs(t, err, apierror.ErrWatcherAlreadyExists)
 	})
 
@@ -210,7 +209,7 @@ func TestClient_CreateWithService(t *testing.T) {
 			w.Header().Set("Content-Type", "application/json")
 			w.WriteHeader(http.StatusConflict)
 			// Return a 409 with no code to exercise the fallback path.
-			require.NoError(t, json.NewEncoder(w).Encode(apiClient.ApplicationError{
+			assert.NoError(t, json.NewEncoder(w).Encode(apiClient.ApplicationError{
 				Message: "conflict without a recognized code",
 				Type:    apiClient.CONFLICT,
 			}))
@@ -229,8 +228,8 @@ func TestClient_CreateWithService(t *testing.T) {
 
 		require.Error(t, err)
 		assert.Nil(t, watcher)
-		assert.ErrorIs(t, err, ErrCreateWatcherService)
-		assert.False(t, errors.Is(err, apierror.ErrWatcherAlreadyExists), "unknown code must not produce ErrWatcherAlreadyExists")
+		require.ErrorIs(t, err, ErrCreateWatcherService)
+		assert.NotErrorIs(t, err, apierror.ErrWatcherAlreadyExists, "unknown code must not produce ErrWatcherAlreadyExists")
 	})
 }
 
@@ -263,7 +262,7 @@ func TestClient_CreateWithService_watcherNameValidation(t *testing.T) {
 				Events:        []string{"TestEvent"},
 			})
 			require.Error(t, err)
-			assert.True(t, errors.Is(err, tt.wantErr), "want %v, got %v", tt.wantErr, err)
+			assert.ErrorIs(t, err, tt.wantErr, "want %v, got %v", tt.wantErr, err)
 		})
 	}
 }
@@ -283,14 +282,14 @@ func TestClient_CreateWithABI(t *testing.T) {
 			assert.Equal(t, "Apikey test-api-key", r.Header.Get("Authorization"))
 
 			body, err := io.ReadAll(r.Body)
-			require.NoError(t, err)
+			assert.NoError(t, err)
 
 			var createReq apiClient.CreateWatcher
 			err = json.Unmarshal(body, &createReq)
-			require.NoError(t, err)
+			assert.NoError(t, err)
 
 			abiWatcher, err := createReq.AsCreateWatcherWithABI()
-			require.NoError(t, err)
+			assert.NoError(t, err)
 			assert.Equal(t, watcherName, abiWatcher.Name)
 			assert.Equal(t, chainSelector, abiWatcher.ChainSelector)
 			assert.Equal(t, address, abiWatcher.Address)
@@ -307,7 +306,7 @@ func TestClient_CreateWithABI(t *testing.T) {
 				Address:       address,
 				Status:        apiClient.WatcherStatusPending,
 			}
-			require.NoError(t, json.NewEncoder(w).Encode(response))
+			assert.NoError(t, json.NewEncoder(w).Encode(response))
 		}
 
 		client, server := setupTestClient(t, handler)
@@ -372,7 +371,7 @@ func TestClient_CreateWithABI(t *testing.T) {
 
 		require.Error(t, err)
 		assert.Nil(t, watcher)
-		assert.True(t, errors.Is(err, ErrChannelIDRequired), "Expected ErrChannelIDRequired, got: %v", err)
+		assert.ErrorIs(t, err, ErrChannelIDRequired, "Expected ErrChannelIDRequired, got: %v", err)
 	})
 
 	t.Run("EmptyABI", func(t *testing.T) {
@@ -390,7 +389,7 @@ func TestClient_CreateWithABI(t *testing.T) {
 
 		require.Error(t, err)
 		assert.Nil(t, watcher)
-		assert.True(t, errors.Is(err, ErrABIRequired), "Expected ErrABIRequired, got: %v", err)
+		assert.ErrorIs(t, err, ErrABIRequired, "Expected ErrABIRequired, got: %v", err)
 	})
 
 	t.Run("InvalidABIType", func(t *testing.T) {
@@ -464,7 +463,7 @@ func TestClient_CreateWithABI(t *testing.T) {
 			w.Header().Set("Content-Type", "application/json")
 			w.WriteHeader(http.StatusConflict)
 			code := apiClient.ApplicationErrorCodeWatcherAlreadyExists
-			require.NoError(t, json.NewEncoder(w).Encode(apiClient.ApplicationError{
+			assert.NoError(t, json.NewEncoder(w).Encode(apiClient.ApplicationError{
 				Code:    &code,
 				Message: "watcher already exists for this channel",
 				Type:    apiClient.CONFLICT,
@@ -493,7 +492,7 @@ func TestClient_CreateWithABI(t *testing.T) {
 
 		require.Error(t, err)
 		assert.Nil(t, watcher)
-		assert.ErrorIs(t, err, ErrCreateWatcherABI)
+		require.ErrorIs(t, err, ErrCreateWatcherABI)
 		assert.ErrorIs(t, err, apierror.ErrWatcherAlreadyExists)
 	})
 
@@ -504,7 +503,7 @@ func TestClient_CreateWithABI(t *testing.T) {
 			w.Header().Set("Content-Type", "application/json")
 			w.WriteHeader(http.StatusConflict)
 			// Return a 409 with no code to exercise the fallback path.
-			require.NoError(t, json.NewEncoder(w).Encode(apiClient.ApplicationError{
+			assert.NoError(t, json.NewEncoder(w).Encode(apiClient.ApplicationError{
 				Message: "conflict without a recognized code",
 				Type:    apiClient.CONFLICT,
 			}))
@@ -532,8 +531,8 @@ func TestClient_CreateWithABI(t *testing.T) {
 
 		require.Error(t, err)
 		assert.Nil(t, watcher)
-		assert.ErrorIs(t, err, ErrCreateWatcherABI)
-		assert.False(t, errors.Is(err, apierror.ErrWatcherAlreadyExists), "unknown code must not produce ErrWatcherAlreadyExists")
+		require.ErrorIs(t, err, ErrCreateWatcherABI)
+		assert.NotErrorIs(t, err, apierror.ErrWatcherAlreadyExists, "unknown code must not produce ErrWatcherAlreadyExists")
 	})
 }
 
@@ -578,7 +577,7 @@ func TestClient_CreateWithABI_watcherNameValidation(t *testing.T) {
 				ABI:           minimalABI,
 			})
 			require.Error(t, err)
-			assert.True(t, errors.Is(err, tt.wantErr), "want %v, got %v", tt.wantErr, err)
+			assert.ErrorIs(t, err, tt.wantErr, "want %v, got %v", tt.wantErr, err)
 		})
 	}
 }
@@ -590,7 +589,7 @@ func TestClient_CreateWithService_ArchivedChannel(t *testing.T) {
 	handler := func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusBadRequest)
-		require.NoError(t, json.NewEncoder(w).Encode(apiClient.ApplicationError{
+		assert.NoError(t, json.NewEncoder(w).Encode(apiClient.ApplicationError{
 			Type:    apiClient.VALIDATIONERROR,
 			Code:    &archivedCode,
 			Message: "cannot create watchers on an archived channel",
@@ -609,8 +608,8 @@ func TestClient_CreateWithService_ArchivedChannel(t *testing.T) {
 	})
 
 	require.Error(t, err)
-	require.True(t, errors.Is(err, apierror.ErrValidation), "err=%v", err)
-	require.True(t, errors.Is(err, ErrChannelArchived), "err=%v", err)
+	require.ErrorIs(t, err, apierror.ErrValidation, "err=%v", err)
+	require.ErrorIs(t, err, ErrChannelArchived, "err=%v", err)
 }
 
 func TestClient_CreateWithABI_ArchivedChannel(t *testing.T) {
@@ -620,7 +619,7 @@ func TestClient_CreateWithABI_ArchivedChannel(t *testing.T) {
 	handler := func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusBadRequest)
-		require.NoError(t, json.NewEncoder(w).Encode(apiClient.ApplicationError{
+		assert.NoError(t, json.NewEncoder(w).Encode(apiClient.ApplicationError{
 			Type:    apiClient.VALIDATIONERROR,
 			Code:    &archivedCode,
 			Message: "cannot create watchers on an archived channel",
@@ -648,9 +647,9 @@ func TestClient_CreateWithABI_ArchivedChannel(t *testing.T) {
 	})
 
 	require.Error(t, err)
-	require.True(t, errors.Is(err, apierror.ErrValidation))
-	require.True(t, errors.Is(err, ErrChannelArchived))
-	require.True(t, errors.Is(err, ErrCreateWatcherABI))
+	require.ErrorIs(t, err, apierror.ErrValidation)
+	require.ErrorIs(t, err, ErrChannelArchived)
+	require.ErrorIs(t, err, ErrCreateWatcherABI)
 }
 
 func TestClient_CreateWithService_BadRequestVariants(t *testing.T) {
@@ -667,7 +666,7 @@ func TestClient_CreateWithService_BadRequestVariants(t *testing.T) {
 		handler := func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Content-Type", "application/json")
 			w.WriteHeader(http.StatusBadRequest)
-			require.NoError(t, json.NewEncoder(w).Encode(apiClient.ApplicationError{
+			assert.NoError(t, json.NewEncoder(w).Encode(apiClient.ApplicationError{
 				Type:    apiClient.VALIDATIONERROR,
 				Message: "invalid watcher configuration",
 			}))
@@ -679,9 +678,9 @@ func TestClient_CreateWithService_BadRequestVariants(t *testing.T) {
 		_, err := client.CreateWithService(context.Background(), channelID, input)
 
 		require.Error(t, err)
-		assert.ErrorIs(t, err, ErrCreateWatcherService)
-		assert.ErrorIs(t, err, apierror.ErrValidation)
-		assert.NotErrorIs(t, err, ErrChannelArchived)
+		require.ErrorIs(t, err, ErrCreateWatcherService)
+		require.ErrorIs(t, err, apierror.ErrValidation)
+		require.NotErrorIs(t, err, ErrChannelArchived)
 		assert.Contains(t, err.Error(), "invalid watcher configuration")
 	})
 
@@ -696,8 +695,8 @@ func TestClient_CreateWithService_BadRequestVariants(t *testing.T) {
 		_, err := client.CreateWithService(context.Background(), channelID, input)
 
 		require.Error(t, err)
-		assert.ErrorIs(t, err, ErrCreateWatcherService)
-		assert.ErrorIs(t, err, apierror.ErrUnexpectedStatusCode)
+		require.ErrorIs(t, err, ErrCreateWatcherService)
+		require.ErrorIs(t, err, apierror.ErrUnexpectedStatusCode)
 		assert.Contains(t, err.Error(), "status code 400")
 	})
 }

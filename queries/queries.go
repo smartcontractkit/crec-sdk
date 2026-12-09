@@ -267,7 +267,7 @@ func (c *Client) Create(ctx context.Context, input CreateInput) (*apiClient.Quer
 	req := apiClient.CreateQuery{
 		IdempotencyKey: input.IdempotencyKey,
 		QueryKind:      input.QueryKind,
-		ChainSelector:  apiClient.ChainSelector(input.ChainSelector),
+		ChainSelector:  input.ChainSelector,
 		Params:         input.Params,
 		Metadata:       metadata,
 	}
@@ -515,7 +515,7 @@ func ResultFromQuery(query *apiClient.Query) (*CallContractResult, error) {
 	result := &CallContractResult{
 		QueryID:       query.QueryId.String(),
 		Status:        string(query.Status),
-		ChainSelector: string(query.ChainSelector),
+		ChainSelector: query.ChainSelector,
 		Query:         query,
 	}
 
@@ -579,6 +579,8 @@ func ResultFromQuery(query *apiClient.Query) (*CallContractResult, error) {
 			result.Error = &QueryError{Code: "CRE_WORKFLOW_FAILED"}
 		case apiClient.QueryStatusExpired:
 			result.Error = &QueryError{Code: "QUERY_EXPIRED", Message: "query expired before terminal callback"}
+		default:
+			// Remaining statuses are not failures.
 		}
 	}
 
@@ -641,7 +643,7 @@ func validateCreateInput(input *CreateInput) error {
 	if err != nil {
 		return err
 	}
-	input.Params.ContractAddress = apiClient.EthereumAddress(contractAddress)
+	input.Params.ContractAddress = contractAddress
 
 	callData, err := normalizeHexBytes(input.Params.CallData, ErrCallDataRequired, ErrInvalidCallData)
 	if err != nil {
@@ -658,7 +660,7 @@ func validateCreateInput(input *CreateInput) error {
 		if err != nil {
 			return err
 		}
-		fromAddress := apiClient.EthereumAddress(from)
+		fromAddress := from
 		input.Params.FromAddress = &fromAddress
 	}
 
@@ -686,7 +688,7 @@ func buildEVMCallQueryParams(input EVMCallInput) (apiClient.EVMCallQueryParams, 
 		return apiClient.EVMCallQueryParams{}, err
 	}
 
-	if err := validateBlockSelection(input.BlockSelection); err != nil {
+	if err = validateBlockSelection(input.BlockSelection); err != nil {
 		return apiClient.EVMCallQueryParams{}, err
 	}
 
@@ -698,10 +700,10 @@ func buildEVMCallQueryParams(input EVMCallInput) (apiClient.EVMCallQueryParams, 
 	if err != nil {
 		return apiClient.EVMCallQueryParams{}, err
 	}
-	from := apiClient.EthereumAddress(normalizedFrom)
+	from := normalizedFrom
 
 	return apiClient.EVMCallQueryParams{
-		ContractAddress: apiClient.EthereumAddress(contractAddress),
+		ContractAddress: contractAddress,
 		CallData:        callData,
 		BlockSelection:  input.BlockSelection,
 		FromAddress:     &from,

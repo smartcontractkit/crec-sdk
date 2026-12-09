@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"io"
 	"log/slog"
 	"net/http"
@@ -82,7 +83,7 @@ func validEVMParams(t *testing.T) apiClient.EVMCallQueryParams {
 }
 
 func timestampPtr(v int64) *apiClient.Timestamp {
-	ts := apiClient.Timestamp(v)
+	ts := v
 	return &ts
 }
 
@@ -290,20 +291,20 @@ func TestClient_Create(t *testing.T) {
 			assert.Equal(t, "Apikey "+testAPIKey, r.Header.Get("Authorization"))
 
 			body, err := io.ReadAll(r.Body)
-			require.NoError(t, err)
+			assert.NoError(t, err)
 
 			var req apiClient.CreateQuery
-			require.NoError(t, json.Unmarshal(body, &req))
+			assert.NoError(t, json.Unmarshal(body, &req))
 			assert.Equal(t, "idem-1", req.IdempotencyKey)
 			assert.Equal(t, apiClient.QueryKindEVMCall, req.QueryKind)
 			assert.Equal(t, apiClient.ChainSelector(testChainSelector), req.ChainSelector)
-			assert.Equal(t, strings.ToLower(string(contractAddress)), string(req.Params.ContractAddress))
+			assert.Equal(t, strings.ToLower(contractAddress), req.Params.ContractAddress)
 			assert.Equal(t, "0xabcd", req.Params.CallData)
-			require.NotNil(t, req.Params.FromAddress)
-			assert.Equal(t, "0x000000000000000000000000000000000000dead", string(*req.Params.FromAddress))
+			assert.NotNil(t, req.Params.FromAddress)
+			assert.Equal(t, "0x000000000000000000000000000000000000dead", *req.Params.FromAddress)
 
 			discriminator, err := req.Params.BlockSelection.Discriminator()
-			require.NoError(t, err)
+			assert.NoError(t, err)
 			assert.Equal(t, "latest", discriminator)
 
 			writeJSON(t, w, http.StatusAccepted, apiClient.QueryAcceptedResponse{
@@ -357,17 +358,17 @@ func TestClient_Create(t *testing.T) {
 				handler := func(w http.ResponseWriter, r *http.Request) {
 					msg := "error"
 					code := (*apiClient.ApplicationErrorCode)(nil)
-					if tt.wantErr == ErrChannelNotFound {
+					if errors.Is(tt.wantErr, ErrChannelNotFound) {
 						msg = "channel with ID abc not found"
 						channelCode := apiClient.ApplicationErrorCodeChannelNotFound
 						code = &channelCode
 					}
-					if tt.wantErr == ErrIdempotencyKeyMismatch {
+					if errors.Is(tt.wantErr, ErrIdempotencyKeyMismatch) {
 						msg = "idempotency key reused with different query request"
 						mismatchCode := apiClient.ApplicationErrorCodeIdempotencyKeyMismatch
 						code = &mismatchCode
 					}
-					if tt.wantErr == ErrChannelArchived {
+					if errors.Is(tt.wantErr, ErrChannelArchived) {
 						msg = "cannot create queries on an archived channel"
 						archivedCode := apiClient.ApplicationErrorCodeChannelArchived
 						code = &archivedCode
@@ -453,13 +454,13 @@ func TestClient_CreateEVMCall(t *testing.T) {
 		assert.Equal(t, http.MethodPost, r.Method)
 
 		var req apiClient.CreateQuery
-		require.NoError(t, json.NewDecoder(r.Body).Decode(&req))
+		assert.NoError(t, json.NewDecoder(r.Body).Decode(&req))
 		assert.Equal(t, "raw-call-1", req.IdempotencyKey)
 		assert.Equal(t, apiClient.QueryKindEVMCall, req.QueryKind)
 		assert.Equal(t, "0x18160ddd", req.Params.CallData)
-		require.NotNil(t, req.Params.FromAddress)
-		assert.Equal(t, "0x000000000000000000000000000000000000dead", string(*req.Params.FromAddress))
-		require.NotNil(t, req.Metadata)
+		assert.NotNil(t, req.Params.FromAddress)
+		assert.Equal(t, "0x000000000000000000000000000000000000dead", *req.Params.FromAddress)
+		assert.NotNil(t, req.Metadata)
 		assert.Equal(t, "client-ref", (*req.Metadata)["client_reference_id"])
 
 		writeJSON(t, w, http.StatusAccepted, apiClient.QueryAcceptedResponse{

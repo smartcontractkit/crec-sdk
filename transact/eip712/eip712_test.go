@@ -102,7 +102,7 @@ func TestSignOperation(t *testing.T) {
 		require.NoError(t, err)
 		assert.NotEqual(t, common.Hash{}, hash)
 		assert.NotEmpty(t, sig)
-		assert.Equal(t, 65, len(sig)) // Ethereum signature length
+		assert.Len(t, sig, 65) // Ethereum signature length
 	})
 
 	t.Run("returns error for nil signer", func(t *testing.T) {
@@ -134,7 +134,7 @@ func TestSignOperationHash(t *testing.T) {
 		sig, err := handler.SignOperationHash(context.Background(), testHash, localSigner)
 		require.NoError(t, err)
 		assert.NotEmpty(t, sig)
-		assert.Equal(t, 65, len(sig)) // Ethereum signature length
+		assert.Len(t, sig, 65) // Ethereum signature length
 	})
 
 	t.Run("returns error for nil signer", func(t *testing.T) {

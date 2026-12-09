@@ -101,10 +101,10 @@ func (s *MockServer) CreateChannel(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	channelId := uuid.New()
+	channelID := uuid.New()
 	now := time.Now().Unix()
 	channel := stdserver.Channel{
-		ChannelId: channelId,
+		ChannelId: channelID,
 		Name:      request.Name,
 		CreatedAt: now,
 		Status:    stdserver.ChannelStatusActive,
@@ -172,12 +172,12 @@ func (s *MockServer) ListChannels(w http.ResponseWriter, r *http.Request, params
 	_ = json.NewEncoder(w).Encode(stdserver.ChannelList{Data: data, HasMore: hasMore})
 }
 
-func (s *MockServer) GetChannel(w http.ResponseWriter, r *http.Request, channelId openapiTypes.UUID) {
+func (s *MockServer) GetChannel(w http.ResponseWriter, r *http.Request, channelID openapiTypes.UUID) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 
 	for _, ch := range s.channels {
-		if ch.ChannelId == channelId {
+		if ch.ChannelId == channelID {
 			w.Header().Set("Content-Type", "application/json")
 			w.WriteHeader(http.StatusOK)
 			_ = json.NewEncoder(w).Encode(ch)
@@ -187,7 +187,7 @@ func (s *MockServer) GetChannel(w http.ResponseWriter, r *http.Request, channelI
 	http.Error(w, "channel not found", http.StatusNotFound)
 }
 
-func (s *MockServer) UpdateChannel(w http.ResponseWriter, r *http.Request, channelId openapiTypes.UUID) {
+func (s *MockServer) UpdateChannel(w http.ResponseWriter, r *http.Request, channelID openapiTypes.UUID) {
 	var request stdserver.PatchChannel
 	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
@@ -199,7 +199,7 @@ func (s *MockServer) UpdateChannel(w http.ResponseWriter, r *http.Request, chann
 
 	// Find and update the channel
 	for i, ch := range s.channels {
-		if ch.ChannelId == channelId {
+		if ch.ChannelId == channelID {
 			if request.Name != nil {
 				s.channels[i].Name = *request.Name
 			}
@@ -222,14 +222,14 @@ func (s *MockServer) UpdateChannel(w http.ResponseWriter, r *http.Request, chann
 // OPERATIONS ENDPOINTS (under channels)
 // ============================================================================
 
-func (s *MockServer) CreateOperation(w http.ResponseWriter, r *http.Request, channelId openapiTypes.UUID) {
+func (s *MockServer) CreateOperation(w http.ResponseWriter, r *http.Request, channelID openapiTypes.UUID) {
 	var request stdserver.CreateOperation
 	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
 
-	operationId := uuid.New()
+	operationID := uuid.New()
 	now := time.Now().Unix()
 
 	txs := make([]stdserver.Transaction, 0, len(request.Transactions))
@@ -242,7 +242,7 @@ func (s *MockServer) CreateOperation(w http.ResponseWriter, r *http.Request, cha
 	}
 
 	operation := stdserver.Operation{
-		OperationId:       operationId,
+		OperationId:       operationID,
 		Status:            stdserver.OperationStatusAccepted,
 		ChainSelector:     request.ChainSelector,
 		Address:           request.Address,
@@ -261,11 +261,11 @@ func (s *MockServer) CreateOperation(w http.ResponseWriter, r *http.Request, cha
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusCreated)
 	_ = json.NewEncoder(w).Encode(stdserver.OperationResponse{
-		OperationId: operationId,
+		OperationId: operationID,
 	})
 }
 
-func (s *MockServer) ListOperations(w http.ResponseWriter, r *http.Request, channelId openapiTypes.UUID, params stdserver.ListOperationsParams) {
+func (s *MockServer) ListOperations(w http.ResponseWriter, r *http.Request, channelID openapiTypes.UUID, params stdserver.ListOperationsParams) {
 	limit := 20
 	offset := 0
 	if params.Limit != nil && *params.Limit > 0 {
@@ -328,12 +328,12 @@ func (s *MockServer) ListOperations(w http.ResponseWriter, r *http.Request, chan
 	_ = json.NewEncoder(w).Encode(stdserver.OperationList{Data: data, HasMore: hasMore})
 }
 
-func (s *MockServer) GetOperation(w http.ResponseWriter, r *http.Request, channelId openapiTypes.UUID, operationId openapiTypes.UUID) {
+func (s *MockServer) GetOperation(w http.ResponseWriter, r *http.Request, channelID openapiTypes.UUID, operationID openapiTypes.UUID) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 
 	for _, op := range s.operations {
-		if op.OperationId == operationId {
+		if op.OperationId == operationID {
 			// Note: Operations don't have a ChannelId field in the schema
 			// This is a simplified mock that returns the operation if it exists, regardless of channel
 			w.Header().Set("Content-Type", "application/json")
@@ -345,7 +345,7 @@ func (s *MockServer) GetOperation(w http.ResponseWriter, r *http.Request, channe
 	http.Error(w, "operation not found", http.StatusNotFound)
 }
 
-func (s *MockServer) FinalizeOrCancelOperation(w http.ResponseWriter, r *http.Request, channelId openapiTypes.UUID, operationId openapiTypes.UUID) {
+func (s *MockServer) FinalizeOrCancelOperation(w http.ResponseWriter, r *http.Request, channelID openapiTypes.UUID, operationID openapiTypes.UUID) {
 	var request stdserver.PatchOperation
 	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
@@ -356,7 +356,7 @@ func (s *MockServer) FinalizeOrCancelOperation(w http.ResponseWriter, r *http.Re
 	defer s.mu.Unlock()
 
 	for i, op := range s.operations {
-		if op.OperationId != operationId {
+		if op.OperationId != operationID {
 			continue
 		}
 
@@ -389,7 +389,7 @@ func (s *MockServer) FinalizeOrCancelOperation(w http.ResponseWriter, r *http.Re
 // QUERIES ENDPOINTS (under channels)
 // ============================================================================
 
-func (s *MockServer) CreateQuery(w http.ResponseWriter, r *http.Request, channelId openapiTypes.UUID) {
+func (s *MockServer) CreateQuery(w http.ResponseWriter, r *http.Request, channelID openapiTypes.UUID) {
 	var request stdserver.CreateQuery
 	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
@@ -400,7 +400,7 @@ func (s *MockServer) CreateQuery(w http.ResponseWriter, r *http.Request, channel
 	now := time.Now().Unix()
 	query := stdserver.Query{
 		QueryId:       queryID,
-		ChannelId:     channelId,
+		ChannelId:     channelID,
 		Status:        stdserver.QueryStatusAccepted,
 		QueryKind:     request.QueryKind,
 		ChainSelector: request.ChainSelector,
@@ -421,7 +421,7 @@ func (s *MockServer) CreateQuery(w http.ResponseWriter, r *http.Request, channel
 	})
 }
 
-func (s *MockServer) ListQueries(w http.ResponseWriter, r *http.Request, channelId openapiTypes.UUID, params stdserver.ListQueriesParams) {
+func (s *MockServer) ListQueries(w http.ResponseWriter, r *http.Request, channelID openapiTypes.UUID, params stdserver.ListQueriesParams) {
 	limit := 20
 	offset := 0
 	if params.Limit != nil && *params.Limit > 0 {
@@ -438,7 +438,7 @@ func (s *MockServer) ListQueries(w http.ResponseWriter, r *http.Request, channel
 
 	filtered := []stdserver.Query{}
 	for _, query := range queries {
-		if query.ChannelId != channelId {
+		if query.ChannelId != channelID {
 			continue
 		}
 		if params.Status != nil {
@@ -474,12 +474,12 @@ func (s *MockServer) ListQueries(w http.ResponseWriter, r *http.Request, channel
 	})
 }
 
-func (s *MockServer) GetQuery(w http.ResponseWriter, r *http.Request, channelId openapiTypes.UUID, queryId openapiTypes.UUID) {
+func (s *MockServer) GetQuery(w http.ResponseWriter, r *http.Request, channelID openapiTypes.UUID, queryID openapiTypes.UUID) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 
 	for _, query := range s.queries {
-		if query.ChannelId == channelId && query.QueryId == queryId {
+		if query.ChannelId == channelID && query.QueryId == queryID {
 			w.Header().Set("Content-Type", "application/json")
 			w.WriteHeader(http.StatusOK)
 			_ = json.NewEncoder(w).Encode(query)
@@ -495,7 +495,7 @@ func (s *MockServer) GetQuery(w http.ResponseWriter, r *http.Request, channelId 
 func deriveQueryTarget(request stdserver.CreateQuery) string {
 	switch request.QueryKind {
 	case stdserver.QueryKindEVMCall:
-		return string(request.Params.ContractAddress)
+		return request.Params.ContractAddress
 	default:
 		return ""
 	}
@@ -505,17 +505,17 @@ func deriveQueryTarget(request stdserver.CreateQuery) string {
 // EVENTS ENDPOINTS
 // ============================================================================
 
-func (s *MockServer) ListChannelEvents(w http.ResponseWriter, r *http.Request, channelId openapiTypes.UUID, params stdserver.ListChannelEventsParams) {
+func (s *MockServer) ListChannelEvents(w http.ResponseWriter, r *http.Request, channelID openapiTypes.UUID, params stdserver.ListChannelEventsParams) {
 	// Not implemented - events service
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-func (s *MockServer) SearchChannelEvents(w http.ResponseWriter, r *http.Request, channelId openapiTypes.UUID, params stdserver.SearchChannelEventsParams) {
+func (s *MockServer) SearchChannelEvents(w http.ResponseWriter, r *http.Request, channelID openapiTypes.UUID, params stdserver.SearchChannelEventsParams) {
 	// Not implemented - events service
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-func (s *MockServer) GetChannelEvent(w http.ResponseWriter, r *http.Request, channelId openapiTypes.UUID, eventId openapiTypes.UUID) {
+func (s *MockServer) GetChannelEvent(w http.ResponseWriter, r *http.Request, channelID openapiTypes.UUID, eventID openapiTypes.UUID) {
 	// Not implemented - events service
 	w.WriteHeader(http.StatusNotImplemented)
 }
@@ -524,7 +524,7 @@ func (s *MockServer) GetChannelEvent(w http.ResponseWriter, r *http.Request, cha
 // WATCHERS ENDPOINTS (under channels)
 // ============================================================================
 
-func (s *MockServer) ListWatchers(w http.ResponseWriter, r *http.Request, channelId openapiTypes.UUID, params stdserver.ListWatchersParams) {
+func (s *MockServer) ListWatchers(w http.ResponseWriter, r *http.Request, channelID openapiTypes.UUID, params stdserver.ListWatchersParams) {
 	limit := 20
 	offset := 0
 	if params.Limit != nil && *params.Limit > 0 {
@@ -543,7 +543,7 @@ func (s *MockServer) ListWatchers(w http.ResponseWriter, r *http.Request, channe
 	filteredWatchers := []stdserver.Watcher{}
 	for _, watcher := range watchers {
 		// First, filter by channelId - only return watchers from this channel
-		if watcher.ChannelId != channelId {
+		if watcher.ChannelId != channelID {
 			continue
 		}
 
@@ -633,20 +633,20 @@ func (s *MockServer) ListWatchers(w http.ResponseWriter, r *http.Request, channe
 	_ = json.NewEncoder(w).Encode(stdserver.WatcherList{Data: data, HasMore: hasMore})
 }
 
-func (s *MockServer) CreateWatcher(w http.ResponseWriter, r *http.Request, channelId openapiTypes.UUID) {
+func (s *MockServer) CreateWatcher(w http.ResponseWriter, r *http.Request, channelID openapiTypes.UUID) {
 	var request stdserver.CreateWatcher
 	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
 
-	watcherId := uuid.New()
+	watcherID := uuid.New()
 	now := time.Now().Unix()
 
 	// Create watcher based on the union type
 	watcher := stdserver.Watcher{
-		WatcherId: watcherId,
-		ChannelId: channelId,
+		WatcherId: watcherID,
+		ChannelId: channelID,
 		Address:   "",
 		Status:    stdserver.WatcherStatusPending, // Start as pending
 		CreatedAt: now,
@@ -681,14 +681,14 @@ func (s *MockServer) CreateWatcher(w http.ResponseWriter, r *http.Request, chann
 	_ = json.NewEncoder(w).Encode(watcher)
 }
 
-func (s *MockServer) GetWatcher(w http.ResponseWriter, r *http.Request, channelId openapiTypes.UUID, watcherId openapiTypes.UUID) {
+func (s *MockServer) GetWatcher(w http.ResponseWriter, r *http.Request, channelID openapiTypes.UUID, watcherID openapiTypes.UUID) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 
 	for _, watcher := range s.watchers {
-		if watcher.WatcherId == watcherId {
+		if watcher.WatcherId == watcherID {
 			// Validate that the watcher belongs to the requested channel
-			if watcher.ChannelId != channelId {
+			if watcher.ChannelId != channelID {
 				http.Error(w, "watcher not found", http.StatusNotFound)
 				return
 			}
@@ -701,7 +701,7 @@ func (s *MockServer) GetWatcher(w http.ResponseWriter, r *http.Request, channelI
 	http.Error(w, "watcher not found", http.StatusNotFound)
 }
 
-func (s *MockServer) UpdateWatcher(w http.ResponseWriter, r *http.Request, channelId openapiTypes.UUID, watcherId openapiTypes.UUID) {
+func (s *MockServer) UpdateWatcher(w http.ResponseWriter, r *http.Request, channelID openapiTypes.UUID, watcherID openapiTypes.UUID) {
 	var request stdserver.UpdateWatcher
 	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
@@ -712,8 +712,8 @@ func (s *MockServer) UpdateWatcher(w http.ResponseWriter, r *http.Request, chann
 	defer s.mu.Unlock()
 
 	for i, watcher := range s.watchers {
-		if watcher.WatcherId == watcherId {
-			if watcher.ChannelId != channelId {
+		if watcher.WatcherId == watcherID {
+			if watcher.ChannelId != channelID {
 				http.Error(w, "watcher not found", http.StatusNotFound)
 				return
 			}
@@ -729,7 +729,7 @@ func (s *MockServer) UpdateWatcher(w http.ResponseWriter, r *http.Request, chann
 				_ = json.NewEncoder(w).Encode(s.watchers[i])
 
 				scheduleWatcherArchive(
-					watcherId,
+					watcherID,
 					50*time.Millisecond,
 					func(id uuid.UUID) bool {
 						return s.archiveWatcher(id)
@@ -818,12 +818,12 @@ func (s *MockServer) ListWallets(w http.ResponseWriter, r *http.Request, params 
 	_ = json.NewEncoder(w).Encode(stdserver.WalletList{Data: data, HasMore: hasMore})
 }
 
-func (s *MockServer) GetWallet(w http.ResponseWriter, r *http.Request, walletId openapiTypes.UUID) {
+func (s *MockServer) GetWallet(w http.ResponseWriter, r *http.Request, walletID openapiTypes.UUID) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 
 	for _, wallet := range s.wallets {
-		if wallet.WalletId == walletId {
+		if wallet.WalletId == walletID {
 			w.Header().Set("Content-Type", "application/json")
 			w.WriteHeader(http.StatusOK)
 			_ = json.NewEncoder(w).Encode(wallet)
@@ -833,7 +833,7 @@ func (s *MockServer) GetWallet(w http.ResponseWriter, r *http.Request, walletId 
 	http.Error(w, "wallet not found", http.StatusNotFound)
 }
 
-func (s *MockServer) UpdateWallet(w http.ResponseWriter, r *http.Request, walletId openapiTypes.UUID) {
+func (s *MockServer) UpdateWallet(w http.ResponseWriter, r *http.Request, walletID openapiTypes.UUID) {
 	var request stdserver.UpdateWallet
 	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
@@ -844,7 +844,7 @@ func (s *MockServer) UpdateWallet(w http.ResponseWriter, r *http.Request, wallet
 	defer s.mu.Unlock()
 
 	for i, wallet := range s.wallets {
-		if wallet.WalletId == walletId {
+		if wallet.WalletId == walletID {
 			if request.Name != nil {
 				s.wallets[i].Name = *request.Name
 			}

@@ -3,7 +3,6 @@ package channels
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"io"
 	"log/slog"
 	"net/http"
@@ -51,7 +50,7 @@ func organizationNotFoundHandler(t *testing.T) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusUnauthorized)
-		require.NoError(t, json.NewEncoder(w).Encode(apiClient.ApplicationError{
+		assert.NoError(t, json.NewEncoder(w).Encode(apiClient.ApplicationError{
 			Type:    apiClient.ORGANIZATIONNOTFOUND,
 			Message: "organization not found",
 		}))
@@ -80,7 +79,7 @@ func TestNewClient(t *testing.T) {
 
 		require.Error(t, err)
 		assert.Nil(t, client)
-		assert.True(t, errors.Is(err, ErrOptionsRequired), "Expected ErrOptionsRequired, got: %v", err)
+		assert.ErrorIs(t, err, ErrOptionsRequired, "Expected ErrOptionsRequired, got: %v", err)
 	})
 
 	t.Run("NilAPIClient", func(t *testing.T) {
@@ -92,7 +91,7 @@ func TestNewClient(t *testing.T) {
 
 		require.Error(t, err)
 		assert.Nil(t, client)
-		assert.True(t, errors.Is(err, ErrAPIClientRequired), "Expected ErrAPIClientRequired, got: %v", err)
+		assert.ErrorIs(t, err, ErrAPIClientRequired, "Expected ErrAPIClientRequired, got: %v", err)
 	})
 
 	t.Run("DefaultLogger", func(t *testing.T) {
@@ -123,11 +122,11 @@ func TestClient_Create(t *testing.T) {
 
 			// Read and validate request body
 			body, err := io.ReadAll(r.Body)
-			require.NoError(t, err)
+			assert.NoError(t, err)
 
 			var createReq apiClient.CreateChannel
 			err = json.Unmarshal(body, &createReq)
-			require.NoError(t, err)
+			assert.NoError(t, err)
 			assert.Equal(t, channelName, createReq.Name)
 			assert.Nil(t, createReq.Description)
 
@@ -141,7 +140,7 @@ func TestClient_Create(t *testing.T) {
 				CreatedAt: createdAt,
 				Status:    channelStatus,
 			}
-			require.NoError(t, json.NewEncoder(w).Encode(response))
+			assert.NoError(t, json.NewEncoder(w).Encode(response))
 		}
 
 		client, server := setupTestClient(t, handler)
@@ -171,11 +170,11 @@ func TestClient_Create(t *testing.T) {
 
 			// Read and validate request body
 			body, err := io.ReadAll(r.Body)
-			require.NoError(t, err)
+			assert.NoError(t, err)
 
 			var createReq apiClient.CreateChannel
 			err = json.Unmarshal(body, &createReq)
-			require.NoError(t, err)
+			assert.NoError(t, err)
 			assert.Equal(t, channelName, createReq.Name)
 			assert.NotNil(t, createReq.Description)
 			assert.Equal(t, channelDescription, *createReq.Description)
@@ -191,7 +190,7 @@ func TestClient_Create(t *testing.T) {
 				CreatedAt:   createdAt,
 				Status:      channelStatus,
 			}
-			require.NoError(t, json.NewEncoder(w).Encode(response))
+			assert.NoError(t, json.NewEncoder(w).Encode(response))
 		}
 
 		client, server := setupTestClient(t, handler)
@@ -225,7 +224,7 @@ func TestClient_Create(t *testing.T) {
 
 		require.Error(t, err)
 		assert.Nil(t, channel)
-		assert.True(t, errors.Is(err, ErrChannelNameRequired), "Expected ErrChannelNameRequired, got: %v", err)
+		assert.ErrorIs(t, err, ErrChannelNameRequired, "Expected ErrChannelNameRequired, got: %v", err)
 	})
 
 	t.Run("WhitespaceOnlyName", func(t *testing.T) {
@@ -242,7 +241,7 @@ func TestClient_Create(t *testing.T) {
 
 		require.Error(t, err)
 		assert.Nil(t, channel)
-		assert.True(t, errors.Is(err, ErrChannelNameRequired))
+		assert.ErrorIs(t, err, ErrChannelNameRequired)
 	})
 
 	t.Run("NameTooLong", func(t *testing.T) {
@@ -264,14 +263,14 @@ func TestClient_Create(t *testing.T) {
 
 		require.Error(t, err)
 		assert.Nil(t, channel)
-		assert.True(t, errors.Is(err, ErrChannelNameTooLong), "Expected ErrChannelNameTooLong, got: %v", err)
+		assert.ErrorIs(t, err, ErrChannelNameTooLong, "Expected ErrChannelNameTooLong, got: %v", err)
 	})
 
 	t.Run("BadRequest", func(t *testing.T) {
 		handler := func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Content-Type", "application/json")
 			w.WriteHeader(http.StatusBadRequest)
-			require.NoError(t, json.NewEncoder(w).Encode(map[string]string{
+			assert.NoError(t, json.NewEncoder(w).Encode(map[string]string{
 				"error": "Invalid channel name",
 			}))
 		}
@@ -285,15 +284,15 @@ func TestClient_Create(t *testing.T) {
 
 		require.Error(t, err)
 		assert.Nil(t, channel)
-		assert.True(t, errors.Is(err, ErrCreateChannel), "Expected ErrCreateChannel, got: %v", err)
-		assert.True(t, errors.Is(err, apierror.ErrUnexpectedStatusCode), "Expected apierror.ErrUnexpectedStatusCode, got: %v", err)
+		require.ErrorIs(t, err, ErrCreateChannel, "Expected ErrCreateChannel, got: %v", err)
+		assert.ErrorIs(t, err, apierror.ErrUnexpectedStatusCode, "Expected apierror.ErrUnexpectedStatusCode, got: %v", err)
 	})
 
 	t.Run("AlreadyExists_UncodedFallback", func(t *testing.T) {
 		handler := func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Content-Type", "application/json")
 			w.WriteHeader(http.StatusConflict)
-			require.NoError(t, json.NewEncoder(w).Encode(map[string]string{
+			assert.NoError(t, json.NewEncoder(w).Encode(map[string]string{
 				"type":    "CONFLICT",
 				"message": "Channel already exists",
 			}))
@@ -308,8 +307,8 @@ func TestClient_Create(t *testing.T) {
 
 		require.Error(t, err)
 		assert.Nil(t, channel)
-		assert.True(t, errors.Is(err, ErrCreateChannel), "Expected ErrCreateChannel, got: %v", err)
-		assert.False(t, errors.Is(err, ErrChannelAlreadyExists),
+		require.ErrorIs(t, err, ErrCreateChannel, "Expected ErrCreateChannel, got: %v", err)
+		assert.NotErrorIs(t, err, ErrChannelAlreadyExists,
 			"missing code must not resolve to a typed sentinel, got: %v", err)
 	})
 
@@ -317,7 +316,7 @@ func TestClient_Create(t *testing.T) {
 		handler := func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Content-Type", "application/json")
 			w.WriteHeader(http.StatusConflict)
-			require.NoError(t, json.NewEncoder(w).Encode(map[string]string{
+			assert.NoError(t, json.NewEncoder(w).Encode(map[string]string{
 				"type":    "CONFLICT",
 				"code":    "CHANNEL_ALREADY_EXISTS",
 				"message": "Channel already exists",
@@ -333,8 +332,8 @@ func TestClient_Create(t *testing.T) {
 
 		require.Error(t, err)
 		assert.Nil(t, channel)
-		assert.True(t, errors.Is(err, ErrCreateChannel), "Expected ErrCreateChannel, got: %v", err)
-		assert.True(t, errors.Is(err, ErrChannelAlreadyExists), "Expected ErrChannelAlreadyExists, got: %v", err)
+		require.ErrorIs(t, err, ErrCreateChannel, "Expected ErrCreateChannel, got: %v", err)
+		assert.ErrorIs(t, err, ErrChannelAlreadyExists, "Expected ErrChannelAlreadyExists, got: %v", err)
 	})
 
 	t.Run("OrganizationNotFound", func(t *testing.T) {
@@ -347,9 +346,9 @@ func TestClient_Create(t *testing.T) {
 
 		require.Error(t, err)
 		assert.Nil(t, channel)
-		assert.True(t, errors.Is(err, ErrCreateChannel), "Expected ErrCreateChannel, got: %v", err)
-		assert.True(t, errors.Is(err, apierror.ErrOrganizationNotFound), "Expected apierror.ErrOrganizationNotFound, got: %v", err)
-		assert.False(t, errors.Is(err, apierror.ErrUnexpectedStatusCode), "Did not expect apierror.ErrUnexpectedStatusCode, got: %v", err)
+		require.ErrorIs(t, err, ErrCreateChannel, "Expected ErrCreateChannel, got: %v", err)
+		require.ErrorIs(t, err, apierror.ErrOrganizationNotFound, "Expected apierror.ErrOrganizationNotFound, got: %v", err)
+		assert.NotErrorIs(t, err, apierror.ErrUnexpectedStatusCode, "Did not expect apierror.ErrUnexpectedStatusCode, got: %v", err)
 	})
 }
 
@@ -373,7 +372,7 @@ func TestClient_Get(t *testing.T) {
 				CreatedAt: createdAt,
 				Status:    channelStatus,
 			}
-			require.NoError(t, json.NewEncoder(w).Encode(response))
+			assert.NoError(t, json.NewEncoder(w).Encode(response))
 		}
 
 		client, server := setupTestClient(t, handler)
@@ -394,7 +393,7 @@ func TestClient_Get(t *testing.T) {
 		handler := func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Content-Type", "application/json")
 			w.WriteHeader(http.StatusNotFound)
-			require.NoError(t, json.NewEncoder(w).Encode(map[string]string{
+			assert.NoError(t, json.NewEncoder(w).Encode(map[string]string{
 				"error": "Channel not found",
 			}))
 		}
@@ -406,7 +405,7 @@ func TestClient_Get(t *testing.T) {
 
 		require.Error(t, err)
 		assert.Nil(t, channel)
-		assert.True(t, errors.Is(err, ErrChannelNotFound), "Expected ErrChannelNotFound, got: %v", err)
+		assert.ErrorIs(t, err, ErrChannelNotFound, "Expected ErrChannelNotFound, got: %v", err)
 	})
 
 	t.Run("ServerError", func(t *testing.T) {
@@ -415,7 +414,7 @@ func TestClient_Get(t *testing.T) {
 		handler := func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Content-Type", "application/json")
 			w.WriteHeader(http.StatusInternalServerError)
-			require.NoError(t, json.NewEncoder(w).Encode(map[string]string{
+			assert.NoError(t, json.NewEncoder(w).Encode(map[string]string{
 				"error": "Internal server error",
 			}))
 		}
@@ -427,8 +426,8 @@ func TestClient_Get(t *testing.T) {
 
 		require.Error(t, err)
 		assert.Nil(t, channel)
-		assert.True(t, errors.Is(err, ErrGetChannel), "Expected ErrGetChannel, got: %v", err)
-		assert.True(t, errors.Is(err, apierror.ErrUnexpectedStatusCode), "Expected apierror.ErrUnexpectedStatusCode, got: %v", err)
+		require.ErrorIs(t, err, ErrGetChannel, "Expected ErrGetChannel, got: %v", err)
+		assert.ErrorIs(t, err, apierror.ErrUnexpectedStatusCode, "Expected apierror.ErrUnexpectedStatusCode, got: %v", err)
 	})
 
 	t.Run("OrganizationNotFound", func(t *testing.T) {
@@ -441,8 +440,8 @@ func TestClient_Get(t *testing.T) {
 
 		require.Error(t, err)
 		assert.Nil(t, channel)
-		assert.True(t, errors.Is(err, ErrGetChannel), "Expected ErrGetChannel, got: %v", err)
-		assert.True(t, errors.Is(err, apierror.ErrOrganizationNotFound), "Expected apierror.ErrOrganizationNotFound, got: %v", err)
+		require.ErrorIs(t, err, ErrGetChannel, "Expected ErrGetChannel, got: %v", err)
+		assert.ErrorIs(t, err, apierror.ErrOrganizationNotFound, "Expected apierror.ErrOrganizationNotFound, got: %v", err)
 	})
 }
 
@@ -482,7 +481,7 @@ func TestClient_List(t *testing.T) {
 				},
 				HasMore: false,
 			}
-			require.NoError(t, json.NewEncoder(w).Encode(response))
+			assert.NoError(t, json.NewEncoder(w).Encode(response))
 		}
 
 		client, server := setupTestClient(t, handler)
@@ -531,7 +530,7 @@ func TestClient_List(t *testing.T) {
 				},
 				HasMore: false,
 			}
-			require.NoError(t, json.NewEncoder(w).Encode(response))
+			assert.NoError(t, json.NewEncoder(w).Encode(response))
 		}
 
 		client, server := setupTestClient(t, handler)
@@ -572,7 +571,7 @@ func TestClient_List(t *testing.T) {
 				},
 				HasMore: false,
 			}
-			require.NoError(t, json.NewEncoder(w).Encode(response))
+			assert.NoError(t, json.NewEncoder(w).Encode(response))
 		}
 
 		client, server := setupTestClient(t, handler)
@@ -601,7 +600,7 @@ func TestClient_List(t *testing.T) {
 				Data:    []apiClient.Channel{},
 				HasMore: true,
 			}
-			require.NoError(t, json.NewEncoder(w).Encode(response))
+			assert.NoError(t, json.NewEncoder(w).Encode(response))
 		}
 
 		client, server := setupTestClient(t, handler)
@@ -615,7 +614,7 @@ func TestClient_List(t *testing.T) {
 		})
 
 		require.NoError(t, err)
-		assert.Len(t, channels, 0)
+		assert.Empty(t, channels)
 		assert.True(t, hasMore)
 	})
 
@@ -623,7 +622,7 @@ func TestClient_List(t *testing.T) {
 		handler := func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Content-Type", "application/json")
 			w.WriteHeader(http.StatusInternalServerError)
-			require.NoError(t, json.NewEncoder(w).Encode(map[string]string{
+			assert.NoError(t, json.NewEncoder(w).Encode(map[string]string{
 				"error": "Internal server error",
 			}))
 		}
@@ -636,8 +635,8 @@ func TestClient_List(t *testing.T) {
 		require.Error(t, err)
 		assert.Nil(t, channels)
 		assert.False(t, hasMore)
-		assert.True(t, errors.Is(err, ErrListChannels), "Expected ErrListChannels, got: %v", err)
-		assert.True(t, errors.Is(err, apierror.ErrUnexpectedStatusCode), "Expected apierror.ErrUnexpectedStatusCode, got: %v", err)
+		require.ErrorIs(t, err, ErrListChannels, "Expected ErrListChannels, got: %v", err)
+		assert.ErrorIs(t, err, apierror.ErrUnexpectedStatusCode, "Expected apierror.ErrUnexpectedStatusCode, got: %v", err)
 	})
 }
 
@@ -654,14 +653,14 @@ func TestClient_Update(t *testing.T) {
 			assert.Equal(t, "Apikey test-api-key", r.Header.Get("Authorization"))
 
 			body, err := io.ReadAll(r.Body)
-			require.NoError(t, err)
+			assert.NoError(t, err)
 
 			var patchReq apiClient.PatchChannel
 			err = json.Unmarshal(body, &patchReq)
-			require.NoError(t, err)
-			require.NotNil(t, patchReq.Name)
+			assert.NoError(t, err)
+			assert.NotNil(t, patchReq.Name)
 			assert.Equal(t, newName, *patchReq.Name)
-			require.NotNil(t, patchReq.Description)
+			assert.NotNil(t, patchReq.Description)
 			assert.Equal(t, newDescription, *patchReq.Description)
 
 			w.Header().Set("Content-Type", "application/json")
@@ -674,7 +673,7 @@ func TestClient_Update(t *testing.T) {
 				CreatedAt:   createdAt,
 				Status:      channelStatus,
 			}
-			require.NoError(t, json.NewEncoder(w).Encode(response))
+			assert.NoError(t, json.NewEncoder(w).Encode(response))
 		}
 
 		client, server := setupTestClient(t, handler)
@@ -710,7 +709,7 @@ func TestClient_Update(t *testing.T) {
 
 		require.Error(t, err)
 		assert.Nil(t, channel)
-		assert.True(t, errors.Is(err, ErrChannelNameRequired))
+		assert.ErrorIs(t, err, ErrChannelNameRequired)
 	})
 
 	t.Run("NameTooLong", func(t *testing.T) {
@@ -734,7 +733,7 @@ func TestClient_Update(t *testing.T) {
 
 		require.Error(t, err)
 		assert.Nil(t, channel)
-		assert.True(t, errors.Is(err, ErrChannelNameTooLong))
+		assert.ErrorIs(t, err, ErrChannelNameTooLong)
 	})
 
 	t.Run("NotFound", func(t *testing.T) {
@@ -743,7 +742,7 @@ func TestClient_Update(t *testing.T) {
 		handler := func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Content-Type", "application/json")
 			w.WriteHeader(http.StatusNotFound)
-			require.NoError(t, json.NewEncoder(w).Encode(map[string]string{
+			assert.NoError(t, json.NewEncoder(w).Encode(map[string]string{
 				"message": "Channel not found",
 				"type":    "Not found",
 			}))
@@ -760,7 +759,7 @@ func TestClient_Update(t *testing.T) {
 
 		require.Error(t, err)
 		assert.Nil(t, channel)
-		assert.True(t, errors.Is(err, ErrChannelNotFound))
+		assert.ErrorIs(t, err, ErrChannelNotFound)
 	})
 
 	t.Run("UnexpectedStatusCode", func(t *testing.T) {
@@ -781,8 +780,8 @@ func TestClient_Update(t *testing.T) {
 
 		require.Error(t, err)
 		assert.Nil(t, channel)
-		assert.True(t, errors.Is(err, ErrUpdateChannel))
-		assert.True(t, errors.Is(err, apierror.ErrUnexpectedStatusCode))
+		require.ErrorIs(t, err, ErrUpdateChannel)
+		assert.ErrorIs(t, err, apierror.ErrUnexpectedStatusCode)
 	})
 
 	t.Run("Conflict_ChannelAlreadyExists", func(t *testing.T) {
@@ -792,7 +791,7 @@ func TestClient_Update(t *testing.T) {
 			w.Header().Set("Content-Type", "application/json")
 			w.WriteHeader(http.StatusConflict)
 			code := apiClient.ApplicationErrorCodeChannelAlreadyExists
-			require.NoError(t, json.NewEncoder(w).Encode(apiClient.ApplicationError{
+			assert.NoError(t, json.NewEncoder(w).Encode(apiClient.ApplicationError{
 				Code:    &code,
 				Message: "channel already exists",
 				Type:    apiClient.CONFLICT,
@@ -810,7 +809,7 @@ func TestClient_Update(t *testing.T) {
 
 		require.Error(t, err)
 		assert.Nil(t, channel)
-		assert.ErrorIs(t, err, ErrUpdateChannel)
+		require.ErrorIs(t, err, ErrUpdateChannel)
 		assert.ErrorIs(t, err, ErrChannelAlreadyExists)
 	})
 
@@ -821,7 +820,7 @@ func TestClient_Update(t *testing.T) {
 			w.Header().Set("Content-Type", "application/json")
 			w.WriteHeader(http.StatusConflict)
 			// No code field — exercises the fallback path in WrapConflict.
-			require.NoError(t, json.NewEncoder(w).Encode(apiClient.ApplicationError{
+			assert.NoError(t, json.NewEncoder(w).Encode(apiClient.ApplicationError{
 				Message: "conflict without a recognized code",
 				Type:    apiClient.CONFLICT,
 			}))
@@ -838,8 +837,8 @@ func TestClient_Update(t *testing.T) {
 
 		require.Error(t, err)
 		assert.Nil(t, channel)
-		assert.ErrorIs(t, err, ErrUpdateChannel)
-		assert.False(t, errors.Is(err, ErrChannelAlreadyExists), "unknown code must not produce ErrChannelAlreadyExists")
+		require.ErrorIs(t, err, ErrUpdateChannel)
+		assert.NotErrorIs(t, err, ErrChannelAlreadyExists, "unknown code must not produce ErrChannelAlreadyExists")
 	})
 }
 
@@ -854,12 +853,12 @@ func TestClient_Archive(t *testing.T) {
 			assert.Equal(t, "Apikey test-api-key", r.Header.Get("Authorization"))
 
 			body, err := io.ReadAll(r.Body)
-			require.NoError(t, err)
+			assert.NoError(t, err)
 
 			var patchReq apiClient.PatchChannel
 			err = json.Unmarshal(body, &patchReq)
-			require.NoError(t, err)
-			require.NotNil(t, patchReq.Status)
+			assert.NoError(t, err)
+			assert.NotNil(t, patchReq.Status)
 			assert.Equal(t, apiClient.ChannelStatusArchived, *patchReq.Status)
 
 			w.Header().Set("Content-Type", "application/json")
@@ -870,7 +869,7 @@ func TestClient_Archive(t *testing.T) {
 				CreatedAt: createdAt,
 				Status:    apiClient.ChannelStatusArchived,
 			}
-			require.NoError(t, json.NewEncoder(w).Encode(response))
+			assert.NoError(t, json.NewEncoder(w).Encode(response))
 		}
 
 		client, server := setupTestClient(t, handler)
@@ -890,7 +889,7 @@ func TestClient_Archive(t *testing.T) {
 		handler := func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Content-Type", "application/json")
 			w.WriteHeader(http.StatusNotFound)
-			require.NoError(t, json.NewEncoder(w).Encode(map[string]string{
+			assert.NoError(t, json.NewEncoder(w).Encode(map[string]string{
 				"error": "Channel not found",
 			}))
 		}
@@ -902,7 +901,7 @@ func TestClient_Archive(t *testing.T) {
 
 		require.Error(t, err)
 		assert.Nil(t, channel)
-		assert.True(t, errors.Is(err, ErrChannelNotFound), "Expected ErrChannelNotFound, got: %v", err)
+		assert.ErrorIs(t, err, ErrChannelNotFound, "Expected ErrChannelNotFound, got: %v", err)
 	})
 
 	t.Run("ServerError", func(t *testing.T) {
@@ -911,7 +910,7 @@ func TestClient_Archive(t *testing.T) {
 		handler := func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Content-Type", "application/json")
 			w.WriteHeader(http.StatusInternalServerError)
-			require.NoError(t, json.NewEncoder(w).Encode(map[string]string{
+			assert.NoError(t, json.NewEncoder(w).Encode(map[string]string{
 				"error": "Internal server error",
 			}))
 		}
@@ -923,7 +922,7 @@ func TestClient_Archive(t *testing.T) {
 
 		require.Error(t, err)
 		assert.Nil(t, channel)
-		assert.True(t, errors.Is(err, ErrArchiveChannel), "Expected ErrArchiveChannel, got: %v", err)
-		assert.True(t, errors.Is(err, apierror.ErrUnexpectedStatusCode), "Expected apierror.ErrUnexpectedStatusCode, got: %v", err)
+		require.ErrorIs(t, err, ErrArchiveChannel, "Expected ErrArchiveChannel, got: %v", err)
+		assert.ErrorIs(t, err, apierror.ErrUnexpectedStatusCode, "Expected apierror.ErrUnexpectedStatusCode, got: %v", err)
 	})
 }

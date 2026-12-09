@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	apiClient "github.com/smartcontractkit/crec-api-go/client"
 
@@ -106,9 +107,9 @@ func TestApierror_WrapNotFound(t *testing.T) {
 		appErr := &apiClient.ApplicationError{Code: &channelCode, Message: "channel with ID abc not found"}
 		err := apierror.WrapNotFound(appErr, opErr, detail)
 
-		assert.ErrorIs(t, err, opErr)
-		assert.ErrorIs(t, err, apierror.ErrChannelNotFound)
-		assert.NotErrorIs(t, err, apierror.ErrWatcherNotFound)
+		require.ErrorIs(t, err, opErr)
+		require.ErrorIs(t, err, apierror.ErrChannelNotFound)
+		require.NotErrorIs(t, err, apierror.ErrWatcherNotFound)
 		assert.Contains(t, err.Error(), "channel with ID abc not found")
 		assert.NotContains(t, err.Error(), detail)
 	})
@@ -117,8 +118,8 @@ func TestApierror_WrapNotFound(t *testing.T) {
 		appErr := &apiClient.ApplicationError{Code: &channelCode}
 		err := apierror.WrapNotFound(appErr, opErr, detail)
 
-		assert.ErrorIs(t, err, opErr)
-		assert.ErrorIs(t, err, apierror.ErrChannelNotFound)
+		require.ErrorIs(t, err, opErr)
+		require.ErrorIs(t, err, apierror.ErrChannelNotFound)
 		assert.Contains(t, err.Error(), detail)
 	})
 
@@ -126,9 +127,9 @@ func TestApierror_WrapNotFound(t *testing.T) {
 		appErr := &apiClient.ApplicationError{Type: apiClient.NOTFOUND, Message: "not found"}
 		err := apierror.WrapNotFound(appErr, opErr, detail)
 
-		assert.ErrorIs(t, err, opErr)
-		assert.NotErrorIs(t, err, apierror.ErrWatcherNotFound)
-		assert.NotErrorIs(t, err, apierror.ErrChannelNotFound)
+		require.ErrorIs(t, err, opErr)
+		require.NotErrorIs(t, err, apierror.ErrWatcherNotFound)
+		require.NotErrorIs(t, err, apierror.ErrChannelNotFound)
 		assert.Contains(t, err.Error(), "not found")
 		assert.NotContains(t, err.Error(), detail)
 	})
@@ -137,8 +138,8 @@ func TestApierror_WrapNotFound(t *testing.T) {
 		appErr := &apiClient.ApplicationError{Type: apiClient.NOTFOUND}
 		err := apierror.WrapNotFound(appErr, opErr, detail)
 
-		assert.ErrorIs(t, err, opErr)
-		assert.NotErrorIs(t, err, apierror.ErrWatcherNotFound)
+		require.ErrorIs(t, err, opErr)
+		require.NotErrorIs(t, err, apierror.ErrWatcherNotFound)
 		assert.Contains(t, err.Error(), detail)
 	})
 
@@ -146,17 +147,17 @@ func TestApierror_WrapNotFound(t *testing.T) {
 		appErr := &apiClient.ApplicationError{Code: &futureCode}
 		err := apierror.WrapNotFound(appErr, opErr, detail)
 
-		assert.ErrorIs(t, err, opErr)
-		assert.NotErrorIs(t, err, apierror.ErrWatcherNotFound)
-		assert.NotErrorIs(t, err, apierror.ErrChannelNotFound)
+		require.ErrorIs(t, err, opErr)
+		require.NotErrorIs(t, err, apierror.ErrWatcherNotFound)
+		require.NotErrorIs(t, err, apierror.ErrChannelNotFound)
 		assert.Contains(t, err.Error(), detail)
 	})
 
 	t.Run("nil application error uses detail without panicking", func(t *testing.T) {
 		err := apierror.WrapNotFound(nil, opErr, detail)
 
-		assert.ErrorIs(t, err, opErr)
-		assert.NotErrorIs(t, err, apierror.ErrWatcherNotFound)
+		require.ErrorIs(t, err, opErr)
+		require.NotErrorIs(t, err, apierror.ErrWatcherNotFound)
 		assert.Contains(t, err.Error(), detail)
 	})
 }
@@ -169,16 +170,16 @@ func TestApierror_WrapChannelNotFound(t *testing.T) {
 		appErr := &apiClient.ApplicationError{Message: "channel with ID abc not found"}
 		err := apierror.WrapChannelNotFound(appErr, opErr, detail)
 
-		assert.ErrorIs(t, err, opErr)
-		assert.ErrorIs(t, err, apierror.ErrChannelNotFound)
+		require.ErrorIs(t, err, opErr)
+		require.ErrorIs(t, err, apierror.ErrChannelNotFound)
 		assert.Contains(t, err.Error(), "channel with ID abc not found")
 	})
 
 	t.Run("uses detail when server message is empty", func(t *testing.T) {
 		err := apierror.WrapChannelNotFound(nil, opErr, detail)
 
-		assert.ErrorIs(t, err, opErr)
-		assert.ErrorIs(t, err, apierror.ErrChannelNotFound)
+		require.ErrorIs(t, err, opErr)
+		require.ErrorIs(t, err, apierror.ErrChannelNotFound)
 		assert.Contains(t, err.Error(), detail)
 	})
 }
@@ -205,7 +206,7 @@ func TestApierror_NotFoundWarnMessage(t *testing.T) {
 
 func TestApierror_NotFoundCode(t *testing.T) {
 	channelCode := apiClient.ApplicationErrorCodeChannelNotFound
-	assert.Equal(t, "", apierror.NotFoundCode(nil))
+	assert.Empty(t, apierror.NotFoundCode(nil))
 	assert.Equal(t, "CHANNEL_NOT_FOUND", apierror.NotFoundCode(&apiClient.ApplicationError{Code: &channelCode}))
 }
 
@@ -216,8 +217,8 @@ func TestApierror_Wrap(t *testing.T) {
 		appErr := &apiClient.ApplicationError{Type: apiClient.ORGANIZATIONNOTFOUND, Message: "organization not found"}
 		err := apierror.Wrap(appErr, opErr, http.StatusUnauthorized)
 
-		assert.ErrorIs(t, err, opErr)
-		assert.ErrorIs(t, err, apierror.ErrOrganizationNotFound)
+		require.ErrorIs(t, err, opErr)
+		require.ErrorIs(t, err, apierror.ErrOrganizationNotFound)
 		assert.NotErrorIs(t, err, apierror.ErrUnexpectedStatusCode)
 	})
 
@@ -225,8 +226,8 @@ func TestApierror_Wrap(t *testing.T) {
 		appErr := &apiClient.ApplicationError{Type: apiClient.PERMISSIONDENIED, Message: "principal lacks permission crec:wallet:create"}
 		err := apierror.Wrap(appErr, opErr, http.StatusForbidden)
 
-		assert.ErrorIs(t, err, opErr)
-		assert.ErrorIs(t, err, apierror.ErrPermissionDenied)
+		require.ErrorIs(t, err, opErr)
+		require.ErrorIs(t, err, apierror.ErrPermissionDenied)
 		assert.NotErrorIs(t, err, apierror.ErrUnexpectedStatusCode)
 	})
 
@@ -234,15 +235,15 @@ func TestApierror_Wrap(t *testing.T) {
 		appErr := &apiClient.ApplicationError{Type: "SOME_FUTURE_TYPE", Message: "new"}
 		err := apierror.Wrap(appErr, opErr, http.StatusUnauthorized)
 
-		assert.ErrorIs(t, err, opErr)
-		assert.ErrorIs(t, err, apierror.ErrUnexpectedStatusCode)
+		require.ErrorIs(t, err, opErr)
+		require.ErrorIs(t, err, apierror.ErrUnexpectedStatusCode)
 		assert.NotErrorIs(t, err, apierror.ErrOrganizationNotFound)
 	})
 
 	t.Run("nil application error falls back to unexpected-status error", func(t *testing.T) {
 		err := apierror.Wrap(nil, opErr, http.StatusUnauthorized)
 
-		assert.ErrorIs(t, err, opErr)
+		require.ErrorIs(t, err, opErr)
 		assert.ErrorIs(t, err, apierror.ErrUnexpectedStatusCode)
 	})
 }
@@ -255,8 +256,8 @@ func TestApierror_HandleErrorStatus(t *testing.T) {
 		json403 := &apiClient.ApplicationError{Type: apiClient.PERMISSIONDENIED, Message: "principal lacks permission crec:wallet:create"}
 		err := apierror.HandleErrorStatus(http.StatusForbidden, nil, json403, opErr, "creating wallet", []byte("body"), logger)
 
-		assert.ErrorIs(t, err, opErr)
-		assert.ErrorIs(t, err, apierror.ErrPermissionDenied)
+		require.ErrorIs(t, err, opErr)
+		require.ErrorIs(t, err, apierror.ErrPermissionDenied)
 		assert.NotErrorIs(t, err, apierror.ErrUnexpectedStatusCode)
 	})
 
@@ -264,8 +265,8 @@ func TestApierror_HandleErrorStatus(t *testing.T) {
 		json401 := &apiClient.ApplicationError{Type: apiClient.ORGANIZATIONNOTFOUND, Message: "organization not found"}
 		err := apierror.HandleErrorStatus(http.StatusUnauthorized, json401, nil, opErr, "creating wallet", []byte("body"), logger)
 
-		assert.ErrorIs(t, err, opErr)
-		assert.ErrorIs(t, err, apierror.ErrOrganizationNotFound)
+		require.ErrorIs(t, err, opErr)
+		require.ErrorIs(t, err, apierror.ErrOrganizationNotFound)
 		assert.NotErrorIs(t, err, apierror.ErrUnexpectedStatusCode)
 	})
 
@@ -273,20 +274,20 @@ func TestApierror_HandleErrorStatus(t *testing.T) {
 		json401 := &apiClient.ApplicationError{Type: "SOME_FUTURE_TYPE", Message: "new"}
 		err := apierror.HandleErrorStatus(http.StatusUnauthorized, json401, nil, opErr, "creating wallet", []byte("body"), logger)
 
-		assert.ErrorIs(t, err, opErr)
+		require.ErrorIs(t, err, opErr)
 		assert.ErrorIs(t, err, apierror.ErrUnexpectedStatusCode)
 	})
 
 	t.Run("500 falls back to ErrUnexpectedStatusCode", func(t *testing.T) {
 		err := apierror.HandleErrorStatus(http.StatusInternalServerError, nil, nil, opErr, "creating wallet", []byte("body"), logger)
 
-		assert.ErrorIs(t, err, opErr)
+		require.ErrorIs(t, err, opErr)
 		assert.ErrorIs(t, err, apierror.ErrUnexpectedStatusCode)
 	})
 
 	t.Run("nil json401 and json403 do not panic", func(t *testing.T) {
 		err := apierror.HandleErrorStatus(http.StatusUnauthorized, nil, nil, opErr, "creating wallet", nil, logger)
-		assert.ErrorIs(t, err, opErr)
+		require.ErrorIs(t, err, opErr)
 		assert.ErrorIs(t, err, apierror.ErrUnexpectedStatusCode)
 	})
 }
@@ -359,9 +360,9 @@ func TestApierror_WrapConflict(t *testing.T) {
 		appErr := &apiClient.ApplicationError{Code: &channelCode, Message: "channel already exists"}
 		err := apierror.WrapConflict(appErr, opErr, detail)
 
-		assert.ErrorIs(t, err, opErr)
-		assert.ErrorIs(t, err, apierror.ErrChannelAlreadyExists)
-		assert.NotErrorIs(t, err, apierror.ErrWalletAlreadyExists)
+		require.ErrorIs(t, err, opErr)
+		require.ErrorIs(t, err, apierror.ErrChannelAlreadyExists)
+		require.NotErrorIs(t, err, apierror.ErrWalletAlreadyExists)
 		assert.Contains(t, err.Error(), "channel already exists")
 		assert.NotContains(t, err.Error(), detail)
 	})
@@ -370,8 +371,8 @@ func TestApierror_WrapConflict(t *testing.T) {
 		appErr := &apiClient.ApplicationError{Type: apiClient.CONFLICT, Message: "conflict"}
 		err := apierror.WrapConflict(appErr, opErr, detail)
 
-		assert.ErrorIs(t, err, opErr)
-		assert.NotErrorIs(t, err, apierror.ErrChannelAlreadyExists)
+		require.ErrorIs(t, err, opErr)
+		require.NotErrorIs(t, err, apierror.ErrChannelAlreadyExists)
 		assert.Contains(t, err.Error(), "conflict")
 	})
 
@@ -379,22 +380,22 @@ func TestApierror_WrapConflict(t *testing.T) {
 		appErr := &apiClient.ApplicationError{Code: &futureCode}
 		err := apierror.WrapConflict(appErr, opErr, detail)
 
-		assert.ErrorIs(t, err, opErr)
-		assert.NotErrorIs(t, err, apierror.ErrChannelAlreadyExists)
+		require.ErrorIs(t, err, opErr)
+		require.NotErrorIs(t, err, apierror.ErrChannelAlreadyExists)
 		assert.Contains(t, err.Error(), detail)
 	})
 
 	t.Run("nil application error uses detail without panicking", func(t *testing.T) {
 		err := apierror.WrapConflict(nil, opErr, detail)
 
-		assert.ErrorIs(t, err, opErr)
+		require.ErrorIs(t, err, opErr)
 		assert.Contains(t, err.Error(), detail)
 	})
 }
 
 func TestApierror_ConflictCode(t *testing.T) {
 	channelCode := apiClient.ApplicationErrorCodeChannelAlreadyExists
-	assert.Equal(t, "", apierror.ConflictCode(nil))
+	assert.Empty(t, apierror.ConflictCode(nil))
 	assert.Equal(t, "CHANNEL_ALREADY_EXISTS", apierror.ConflictCode(&apiClient.ApplicationError{Code: &channelCode}))
 }
 
@@ -411,16 +412,16 @@ func TestValidation_MapsChannelArchivedCode(t *testing.T) {
 
 func TestValidation_UnknownCodeOrMissingCodeReturnsNil(t *testing.T) {
 	unknown := apiClient.ApplicationErrorCode("SOME_FUTURE_CODE")
-	assert.Nil(t, apierror.Validation(&apiClient.ApplicationError{Type: apiClient.VALIDATIONERROR, Code: &unknown}))
-	assert.Nil(t, apierror.Validation(&apiClient.ApplicationError{Type: apiClient.VALIDATIONERROR}))
+	assert.NoError(t, apierror.Validation(&apiClient.ApplicationError{Type: apiClient.VALIDATIONERROR, Code: &unknown}))
+	assert.NoError(t, apierror.Validation(&apiClient.ApplicationError{Type: apiClient.VALIDATIONERROR}))
 }
 
 func TestWrapValidation_NoCodeMapsToValidation(t *testing.T) {
 	opErr := errors.New("failed to create operation")
 	wrapped := apierror.WrapValidation(&apiClient.ApplicationError{Type: apiClient.VALIDATIONERROR}, opErr)
 
-	assert.ErrorIs(t, wrapped, opErr)
-	assert.ErrorIs(t, wrapped, apierror.ErrValidation)
+	require.ErrorIs(t, wrapped, opErr)
+	require.ErrorIs(t, wrapped, apierror.ErrValidation)
 	assert.NotErrorIs(t, wrapped, apierror.ErrChannelArchived)
 }
 
@@ -428,8 +429,8 @@ func TestWrapValidation_BodylessKeepsUnexpectedStatus(t *testing.T) {
 	opErr := errors.New("failed to create operation")
 	wrapped := apierror.WrapValidation(nil, opErr)
 
-	assert.ErrorIs(t, wrapped, opErr)
-	assert.ErrorIs(t, wrapped, apierror.ErrUnexpectedStatusCode)
+	require.ErrorIs(t, wrapped, opErr)
+	require.ErrorIs(t, wrapped, apierror.ErrUnexpectedStatusCode)
 	assert.Contains(t, wrapped.Error(), "status code 400")
 }
 
@@ -440,9 +441,9 @@ func TestWrapValidation_MessageOnlyMapsToValidation(t *testing.T) {
 		opErr,
 	)
 
-	assert.ErrorIs(t, wrapped, opErr)
-	assert.ErrorIs(t, wrapped, apierror.ErrValidation)
-	assert.NotErrorIs(t, wrapped, apierror.ErrChannelArchived)
+	require.ErrorIs(t, wrapped, opErr)
+	require.ErrorIs(t, wrapped, apierror.ErrValidation)
+	require.NotErrorIs(t, wrapped, apierror.ErrChannelArchived)
 	assert.Contains(t, wrapped.Error(), "invalid request data")
 }
 

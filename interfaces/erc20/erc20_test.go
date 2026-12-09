@@ -1,8 +1,9 @@
 package erc20
 
 import (
-	"github.com/ethereum/go-ethereum/core/types"
 	"testing"
+
+	"github.com/ethereum/go-ethereum/core/types"
 )
 
 func TestABI_ERC20_HasExpectedMembers(t *testing.T) {

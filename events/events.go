@@ -450,7 +450,7 @@ func (c *Client) VerifyWithWorkflowOwner(event *apiClient.Event, workflowOwner s
 	}
 
 	// ensure locally computed event hash matches the one in the report
-	if err := c.verifyEventHash(ocrReport, eventHash, workflowOwner); err != nil {
+	if err = c.verifyEventHash(ocrReport, eventHash, workflowOwner); err != nil {
 		return false, fmt.Errorf("%w: %w", ErrVerifyEvent, err)
 	}
 
@@ -555,7 +555,7 @@ func (c *Client) VerifyOperationStatusWithWorkflowOwner(event *apiClient.Event, 
 	}
 
 	// ensure locally computed event hash matches the one in the report
-	if err := c.verifyEventHash(ocrReport, eventHash, workflowOwner); err != nil {
+	if err = c.verifyEventHash(ocrReport, eventHash, workflowOwner); err != nil {
 		return false, fmt.Errorf("%w: %w", ErrVerifyEvent, err)
 	}
 
@@ -641,7 +641,7 @@ func (c *Client) VerifyQueryStatusWithWorkflowOwner(event *apiClient.Event, work
 		return false, fmt.Errorf("%w: %w", ErrVerifyEvent, err)
 	}
 
-	if err := c.verifyEventHash(ocrReport, eventHash, workflowOwner); err != nil {
+	if err = c.verifyEventHash(ocrReport, eventHash, workflowOwner); err != nil {
 		return false, fmt.Errorf("%w: %w", ErrVerifyEvent, err)
 	}
 

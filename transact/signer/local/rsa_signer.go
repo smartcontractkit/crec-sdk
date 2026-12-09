@@ -7,6 +7,7 @@ import (
 	"crypto/rsa"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"math/big"
 	"reflect"
@@ -57,13 +58,13 @@ func GenerateRSAKey(bits int) (*rsa.PrivateKey, error) {
 // minimum key-size requirement, and passes the crypto/rsa internal consistency check.
 func validateRSAKey(key *rsa.PrivateKey) error {
 	if key == nil {
-		return fmt.Errorf("privateKey must not be nil")
+		return errors.New("privateKey must not be nil")
 	}
 	if key.N == nil {
-		return fmt.Errorf("privateKey has nil modulus (N)")
+		return errors.New("privateKey has nil modulus (N)")
 	}
 	if key.D == nil {
-		return fmt.Errorf("privateKey has nil private exponent (D)")
+		return errors.New("privateKey has nil private exponent (D)")
 	}
 	if key.E <= 0 {
 		return fmt.Errorf("privateKey has invalid public exponent (E=%d)", key.E)
@@ -84,7 +85,7 @@ func validateRSAKey(key *rsa.PrivateKey) error {
 // wallets. Signatures are deterministic (no randomness in PKCS#1 v1.5).
 func (s *RSASigner) Sign(_ context.Context, hash []byte) ([]byte, error) {
 	if s.privateKey == nil {
-		return nil, fmt.Errorf("signer has been destroyed")
+		return nil, errors.New("signer has been destroyed")
 	}
 	digest := sha256.Sum256(hash)
 	return rsa.SignPKCS1v15(rand.Reader, s.privateKey, crypto.SHA256, digest[:])
@@ -95,7 +96,7 @@ func (s *RSASigner) Sign(_ context.Context, hash []byte) ([]byte, error) {
 // Returns an error if the signer has been destroyed.
 func (s *RSASigner) PublicKey() (*rsa.PublicKey, error) {
 	if s.privateKey == nil {
-		return nil, fmt.Errorf("signer has been destroyed")
+		return nil, errors.New("signer has been destroyed")
 	}
 	return &rsa.PublicKey{
 		N: new(big.Int).Set(s.privateKey.N),
@@ -107,7 +108,7 @@ func (s *RSASigner) PublicKey() (*rsa.PublicKey, error) {
 // Returns an error if the signer has been destroyed.
 func (s *RSASigner) GetRSAModulus() (string, error) {
 	if s.privateKey == nil {
-		return "", fmt.Errorf("signer has been destroyed")
+		return "", errors.New("signer has been destroyed")
 	}
 	return hex.EncodeToString(s.privateKey.N.Bytes()), nil
 }
@@ -117,7 +118,7 @@ func (s *RSASigner) GetRSAModulus() (string, error) {
 // Returns an error if the signer has been destroyed.
 func (s *RSASigner) GetRSAPublicExponent() (string, error) {
 	if s.privateKey == nil {
-		return "", fmt.Errorf("signer has been destroyed")
+		return "", errors.New("signer has been destroyed")
 	}
 	return hex.EncodeToString(big.NewInt(int64(s.privateKey.PublicKey.E)).Bytes()), nil
 }
