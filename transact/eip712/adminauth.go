@@ -312,8 +312,8 @@ func (h *Handler) SignAdminAuthorization(
 		"wallet_address", walletAddress.Hex(),
 		"eip712_type", auth.EIP712Type,
 		"op_id", auth.OpID.String(),
-		"hash", hash.Hex(),
-		"signature", common.Bytes2Hex(sig))
+		// The signature is a bearer credential until the deadline: never log it.
+		"hash", hash.Hex())
 	return hash, sig, nil
 }
 

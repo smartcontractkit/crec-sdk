@@ -1036,46 +1036,51 @@ func isZeroValue(value string) bool {
 	return strings.TrimSpace(value) == "" || (ok && v.Sign() == 0)
 }
 
-func (s *MockServer) CreateWalletUpgrade(w http.ResponseWriter, r *http.Request, walletId openapiTypes.UUID) {
-	var request stdserver.CreateWalletUpgrade
-	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
-		return
-	}
-
+// admitWalletUpgrade applies courier's admission rules under the lock and
+// records the pending upgrade, or returns a reject that writes the error
+// response once the lock is released.
+//
+// The mock repacks the expected calldata with the production adminop package,
+// so it checks the SDK is self-consistent, not that adminop packs correctly,
+// and it does not verify signatures. Independent coverage comes from
+// TestPackUpgradeMatchesReferenceABI and the contract vectors in
+// TestAdminAuthorizationContractVectors.
+func (s *MockServer) admitWalletUpgrade(walletId openapiTypes.UUID, request stdserver.CreateWalletUpgrade) (stdserver.WalletUpgrade, func(http.ResponseWriter)) {
 	s.mu.Lock()
+	defer s.mu.Unlock()
+
 	walletIdx := s.findWalletIdx(walletId)
 	if walletIdx == -1 {
-		s.mu.Unlock()
-		writeApplicationError(w, http.StatusNotFound, stdserver.NOTFOUND,
-			stdserver.ApplicationErrorCodeWalletNotFound, "wallet not found")
-		return
+		return stdserver.WalletUpgrade{}, func(w http.ResponseWriter) {
+			writeApplicationError(w, http.StatusNotFound, stdserver.NOTFOUND,
+				stdserver.ApplicationErrorCodeWalletNotFound, "wallet not found")
+		}
 	}
 	wallet := s.wallets[walletIdx]
 
 	switch {
 	case wallet.Status == stdserver.WalletStatusArchived:
-		s.mu.Unlock()
-		writeApplicationError(w, http.StatusConflict, stdserver.CONFLICT,
-			stdserver.ApplicationErrorCodeWalletAlreadyArchived, "wallet is archived")
-		return
+		return stdserver.WalletUpgrade{}, func(w http.ResponseWriter) {
+			writeApplicationError(w, http.StatusConflict, stdserver.CONFLICT,
+				stdserver.ApplicationErrorCodeWalletAlreadyArchived, "wallet is archived")
+		}
 	case wallet.Status == stdserver.WalletStatusUpgrading || s.hasPendingUpgrade(walletId):
-		s.mu.Unlock()
-		writeApplicationError(w, http.StatusConflict, stdserver.CONFLICT,
-			stdserver.ApplicationErrorCodeWalletUpgradeInProgress, "an upgrade of the wallet is in flight")
-		return
+		return stdserver.WalletUpgrade{}, func(w http.ResponseWriter) {
+			writeApplicationError(w, http.StatusConflict, stdserver.CONFLICT,
+				stdserver.ApplicationErrorCodeWalletUpgradeInProgress, "an upgrade of the wallet is in flight")
+		}
 	case s.hasPendingAdminOperation(walletId):
-		s.mu.Unlock()
-		// Courier rejects this with an uncoded 409: the code
-		// WALLET_UPGRADE_IN_PROGRESS names only an upgrade in flight.
-		writeConflictError(w, "an administrative operation of the wallet is in flight; wait for it to resolve before upgrading")
-		return
+		return stdserver.WalletUpgrade{}, func(w http.ResponseWriter) {
+			// Courier rejects this with an uncoded 409: the code
+			// WALLET_UPGRADE_IN_PROGRESS names only an upgrade in flight.
+			writeConflictError(w, "an administrative operation of the wallet is in flight; wait for it to resolve before upgrading")
+		}
 	}
 
 	if msg := validateRelayShape(wallet, request.Operation, request.Authorization, "upgrade"); msg != "" {
-		s.mu.Unlock()
-		writeValidationError(w, msg)
-		return
+		return stdserver.WalletUpgrade{}, func(w http.ResponseWriter) {
+			writeValidationError(w, msg)
+		}
 	}
 
 	// The wallet's recorded version must be upgradeable through CREC.
@@ -1085,59 +1090,59 @@ func (s *MockServer) CreateWalletUpgrade(w http.ResponseWriter, r *http.Request,
 	}
 	current := s.findTypeVersion(wallet.WalletType, currentVersion)
 	if current == nil || !current.IsUpgradeable {
-		s.mu.Unlock()
-		writeApplicationError(w, http.StatusConflict, stdserver.CONFLICT,
-			stdserver.ApplicationErrorCodeWalletNotUpgradeable,
-			"the wallet's recorded version cannot be upgraded through CREC")
-		return
+		return stdserver.WalletUpgrade{}, func(w http.ResponseWriter) {
+			writeApplicationError(w, http.StatusConflict, stdserver.CONFLICT,
+				stdserver.ApplicationErrorCodeWalletNotUpgradeable,
+				"the wallet's recorded version cannot be upgraded through CREC")
+		}
 	}
 
 	// The target must be a published, active version of the wallet's type,
 	// deployed on the wallet's network, different from the recorded one.
 	target := s.findTypeVersion(wallet.WalletType, request.TargetVersion)
 	if target == nil {
-		s.mu.Unlock()
-		writeApplicationError(w, http.StatusNotFound, stdserver.NOTFOUND,
-			stdserver.ApplicationErrorCodeWalletTypeVersionNotFound,
-			"no version "+request.TargetVersion+" published for wallet type "+string(wallet.WalletType))
-		return
+		return stdserver.WalletUpgrade{}, func(w http.ResponseWriter) {
+			writeApplicationError(w, http.StatusNotFound, stdserver.NOTFOUND,
+				stdserver.ApplicationErrorCodeWalletTypeVersionNotFound,
+				"no version "+request.TargetVersion+" published for wallet type "+string(wallet.WalletType))
+		}
 	}
 	if target.Status == stdserver.WalletTypeVersionStatusDeprecated {
-		s.mu.Unlock()
-		writeApplicationError(w, http.StatusConflict, stdserver.CONFLICT,
-			stdserver.ApplicationErrorCodeWalletTypeVersionDeprecated, "wallet type version is deprecated")
-		return
+		return stdserver.WalletUpgrade{}, func(w http.ResponseWriter) {
+			writeApplicationError(w, http.StatusConflict, stdserver.CONFLICT,
+				stdserver.ApplicationErrorCodeWalletTypeVersionDeprecated, "wallet type version is deprecated")
+		}
 	}
 	deployment := deploymentOn(target, wallet.ChainSelector)
 	if deployment == nil {
-		s.mu.Unlock()
-		writeApplicationError(w, http.StatusConflict, stdserver.CONFLICT,
-			stdserver.ApplicationErrorCodeWalletTypeVersionNotDeployed,
-			"wallet type version is not deployed on the wallet's network")
-		return
+		return stdserver.WalletUpgrade{}, func(w http.ResponseWriter) {
+			writeApplicationError(w, http.StatusConflict, stdserver.CONFLICT,
+				stdserver.ApplicationErrorCodeWalletTypeVersionNotDeployed,
+				"wallet type version is not deployed on the wallet's network")
+		}
 	}
 	if request.TargetVersion == currentVersion {
-		s.mu.Unlock()
-		writeApplicationError(w, http.StatusConflict, stdserver.CONFLICT,
-			stdserver.ApplicationErrorCodeWalletUpgradeTargetAlreadyRecorded,
-			"the wallet is already recorded on the target version")
-		return
+		return stdserver.WalletUpgrade{}, func(w http.ResponseWriter) {
+			writeApplicationError(w, http.StatusConflict, stdserver.CONFLICT,
+				stdserver.ApplicationErrorCodeWalletUpgradeTargetAlreadyRecorded,
+				"the wallet is already recorded on the target version")
+		}
 	}
 	if !strings.EqualFold(request.ImplementationAddress, deployment.ImplementationAddress) {
-		s.mu.Unlock()
-		writeApplicationError(w, http.StatusBadRequest, stdserver.VALIDATIONERROR,
-			stdserver.ApplicationErrorCodeWalletUpgradePayloadMismatch,
-			"implementation_address is not the catalog's for target_version")
-		return
+		return stdserver.WalletUpgrade{}, func(w http.ResponseWriter) {
+			writeApplicationError(w, http.StatusBadRequest, stdserver.VALIDATIONERROR,
+				stdserver.ApplicationErrorCodeWalletUpgradePayloadMismatch,
+				"implementation_address is not the catalog's for target_version")
+		}
 	}
 
 	// The calldata must be the canonical upgradeToWithAuthorization call
 	// carrying the submitted authorization, byte for byte.
 	if msg := checkUpgradeCalldata(request); msg != "" {
-		s.mu.Unlock()
-		writeApplicationError(w, http.StatusBadRequest, stdserver.VALIDATIONERROR,
-			stdserver.ApplicationErrorCodeWalletUpgradePayloadMismatch, msg)
-		return
+		return stdserver.WalletUpgrade{}, func(w http.ResponseWriter) {
+			writeApplicationError(w, http.StatusBadRequest, stdserver.VALIDATIONERROR,
+				stdserver.ApplicationErrorCodeWalletUpgradePayloadMismatch, msg)
+		}
 	}
 
 	now := time.Now().Unix()
@@ -1162,7 +1167,21 @@ func (s *MockServer) CreateWalletUpgrade(w http.ResponseWriter, r *http.Request,
 	}
 	s.upgrades = append(s.upgrades, upgrade)
 	s.wallets[walletIdx].Status = stdserver.WalletStatusUpgrading
-	s.mu.Unlock()
+	return upgrade, nil
+}
+
+func (s *MockServer) CreateWalletUpgrade(w http.ResponseWriter, r *http.Request, walletId openapiTypes.UUID) {
+	var request stdserver.CreateWalletUpgrade
+	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+
+	upgrade, reject := s.admitWalletUpgrade(walletId, request)
+	if reject != nil {
+		reject(w)
+		return
+	}
 
 	// Mirror the real lifecycle: the upgrade settles asynchronously
 	go func() {
@@ -1277,64 +1296,69 @@ func (s *MockServer) GetWalletUpgrade(w http.ResponseWriter, r *http.Request, wa
 // WALLET ADMIN OPERATIONS ENDPOINTS (under wallets)
 // ============================================================================
 
-func (s *MockServer) CreateWalletAdminOperation(w http.ResponseWriter, r *http.Request, walletId openapiTypes.UUID) {
-	var request stdserver.CreateWalletAdminOperation
-	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
-		return
-	}
-
+// admitWalletAdminOperation applies courier's admission rules under the lock
+// and records the pending operation, or returns a reject that writes the
+// error response once the lock is released.
+//
+// The mock repacks the expected calldata with the production adminop package,
+// so it checks the SDK is self-consistent, not that adminop packs correctly,
+// and it does not verify signatures. Independent coverage comes from
+// TestPackUpgradeMatchesReferenceABI and the contract vectors in
+// TestAdminAuthorizationContractVectors.
+func (s *MockServer) admitWalletAdminOperation(walletId openapiTypes.UUID, request stdserver.CreateWalletAdminOperation) (stdserver.WalletAdminOperation, func(http.ResponseWriter)) {
 	s.mu.Lock()
+	defer s.mu.Unlock()
+
 	walletIdx := s.findWalletIdx(walletId)
 	if walletIdx == -1 {
-		s.mu.Unlock()
-		writeApplicationError(w, http.StatusNotFound, stdserver.NOTFOUND,
-			stdserver.ApplicationErrorCodeWalletNotFound, "wallet not found")
-		return
+		return stdserver.WalletAdminOperation{}, func(w http.ResponseWriter) {
+			writeApplicationError(w, http.StatusNotFound, stdserver.NOTFOUND,
+				stdserver.ApplicationErrorCodeWalletNotFound, "wallet not found")
+		}
 	}
 	wallet := s.wallets[walletIdx]
 
 	switch {
 	case wallet.Status == stdserver.WalletStatusArchived:
-		s.mu.Unlock()
-		writeApplicationError(w, http.StatusConflict, stdserver.CONFLICT,
-			stdserver.ApplicationErrorCodeWalletAlreadyArchived, "wallet is archived")
-		return
+		return stdserver.WalletAdminOperation{}, func(w http.ResponseWriter) {
+			writeApplicationError(w, http.StatusConflict, stdserver.CONFLICT,
+				stdserver.ApplicationErrorCodeWalletAlreadyArchived, "wallet is archived")
+		}
 	case wallet.Status == stdserver.WalletStatusUpgrading || s.hasPendingUpgrade(walletId):
-		s.mu.Unlock()
-		writeApplicationError(w, http.StatusConflict, stdserver.CONFLICT,
-			stdserver.ApplicationErrorCodeWalletUpgradeInProgress, "an upgrade of the wallet is in flight")
-		return
+		return stdserver.WalletAdminOperation{}, func(w http.ResponseWriter) {
+			writeApplicationError(w, http.StatusConflict, stdserver.CONFLICT,
+				stdserver.ApplicationErrorCodeWalletUpgradeInProgress, "an upgrade of the wallet is in flight")
+		}
 	case s.hasPendingAdminOperation(walletId):
-		s.mu.Unlock()
-		// Uncoded 409, as courier: the in-flight guard is cross-kind.
-		writeConflictError(w, "an administrative operation of the wallet is in flight; wait for it to resolve")
-		return
+		return stdserver.WalletAdminOperation{}, func(w http.ResponseWriter) {
+			// Uncoded 409, as courier: the in-flight guard is cross-kind.
+			writeConflictError(w, "an administrative operation of the wallet is in flight; wait for it to resolve")
+		}
 	}
 
 	if msg := validateRelayShape(wallet, request.Operation, request.Authorization, "administrative"); msg != "" {
-		s.mu.Unlock()
-		writeValidationError(w, msg)
-		return
+		return stdserver.WalletAdminOperation{}, func(w http.ResponseWriter) {
+			writeValidationError(w, msg)
+		}
 	}
 
 	// The capability must be published by the wallet's recorded version.
 	descriptor := s.findCapability(wallet, request.Capability)
 	if descriptor == nil {
-		s.mu.Unlock()
-		writeApplicationError(w, http.StatusConflict, stdserver.CONFLICT,
-			stdserver.ApplicationErrorCodeWalletCapabilityNotSupported,
-			"the wallet's recorded version does not publish capability "+request.Capability)
-		return
+		return stdserver.WalletAdminOperation{}, func(w http.ResponseWriter) {
+			writeApplicationError(w, http.StatusConflict, stdserver.CONFLICT,
+				stdserver.ApplicationErrorCodeWalletCapabilityNotSupported,
+				"the wallet's recorded version does not publish capability "+request.Capability)
+		}
 	}
 
 	// The calldata must be the published capability packed with the submitted
 	// arguments and authorization, byte for byte.
 	if msg := checkCapabilityCalldata(*descriptor, request); msg != "" {
-		s.mu.Unlock()
-		writeApplicationError(w, http.StatusBadRequest, stdserver.VALIDATIONERROR,
-			stdserver.ApplicationErrorCodeWalletAdminOperationPayloadMismatch, msg)
-		return
+		return stdserver.WalletAdminOperation{}, func(w http.ResponseWriter) {
+			writeApplicationError(w, http.StatusBadRequest, stdserver.VALIDATIONERROR,
+				stdserver.ApplicationErrorCodeWalletAdminOperationPayloadMismatch, msg)
+		}
 	}
 
 	now := time.Now().Unix()
@@ -1352,7 +1376,21 @@ func (s *MockServer) CreateWalletAdminOperation(w http.ResponseWriter, r *http.R
 		UpdatedAt:        now,
 	}
 	s.adminOps = append(s.adminOps, adminOp)
-	s.mu.Unlock()
+	return adminOp, nil
+}
+
+func (s *MockServer) CreateWalletAdminOperation(w http.ResponseWriter, r *http.Request, walletId openapiTypes.UUID) {
+	var request stdserver.CreateWalletAdminOperation
+	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+
+	adminOp, reject := s.admitWalletAdminOperation(walletId, request)
+	if reject != nil {
+		reject(w)
+		return
+	}
 
 	// Mirror the real lifecycle: the operation settles asynchronously
 	go func() {

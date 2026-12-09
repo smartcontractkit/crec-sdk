@@ -2,6 +2,7 @@ package wallets
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 
@@ -10,6 +11,19 @@ import (
 	apiClient "github.com/smartcontractkit/crec-api-go/client"
 
 	"github.com/smartcontractkit/crec-sdk/apierror"
+)
+
+// Administrative operation errors.
+var (
+	// Validation errors
+	ErrAdminOperationIDRequired = errors.New("admin operation ID is required")
+	ErrCapabilityRequired       = errors.New("capability is required")
+	ErrArgumentsRequired        = errors.New("arguments are required")
+
+	// API operation errors
+	ErrCreateAdminOperation = errors.New("failed to create wallet admin operation")
+	ErrListAdminOperations  = errors.New("failed to list wallet admin operations")
+	ErrGetAdminOperation    = errors.New("failed to get wallet admin operation")
 )
 
 // CreateAdminOperationInput defines the parameters for submitting a signed

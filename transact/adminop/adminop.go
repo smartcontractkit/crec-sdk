@@ -20,6 +20,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"sync"
 
 	"github.com/ethereum/go-ethereum/accounts/abi"
 	"github.com/ethereum/go-ethereum/common"
@@ -45,6 +46,12 @@ var (
 // calldata the courier validates without depending on the contracts module.
 const upgradeToWithAuthorizationABI = `[{"type":"function","name":"upgradeToWithAuthorization","inputs":[{"name":"newImplementation","type":"address"},{"name":"opId","type":"uint256"},{"name":"deadline","type":"uint256"},{"name":"signature","type":"bytes"}],"outputs":[],"stateMutability":"nonpayable"}]`
 
+// upgradeABI parses the pinned ABI once, lazily, so a corrupted constant
+// surfaces as an error rather than a panic at package init.
+var upgradeABI = sync.OnceValues(func() (abi.ABI, error) {
+	return abi.JSON(strings.NewReader(upgradeToWithAuthorizationABI))
+})
+
 // PackUpgradeToWithAuthorization packs the canonical
 // upgradeToWithAuthorization(newImplementation, opId, deadline, signature)
 // calldata, selector included.
@@ -53,7 +60,13 @@ func PackUpgradeToWithAuthorization(
 	opID, deadline *big.Int,
 	signature []byte,
 ) ([]byte, error) {
-	parsed, err := abi.JSON(strings.NewReader(upgradeToWithAuthorizationABI))
+	if err := requireUint256(opID, "opId"); err != nil {
+		return nil, err
+	}
+	if err := requireUint256(deadline, "deadline"); err != nil {
+		return nil, err
+	}
+	parsed, err := upgradeABI()
 	if err != nil {
 		return nil, fmt.Errorf("wallet upgrade: load ABI: %w", err)
 	}
@@ -79,11 +92,10 @@ func PackCapabilityCall(
 	if err != nil {
 		return nil, err
 	}
-	if deadline == nil {
-		return nil, fmt.Errorf("%w: deadline is required", ErrInvalidAuthorization)
+	if err := requireUint256(opID, "opId"); err != nil {
+		return nil, err
 	}
-	opIDBig, err := requireNonNegativeInt(opID, "opId")
-	if err != nil {
+	if err := requireUint256(deadline, "deadline"); err != nil {
 		return nil, err
 	}
 
@@ -98,7 +110,7 @@ func PackCapabilityCall(
 		return nil, err
 	}
 
-	args := append(append([]any{}, values...), opIDBig, deadline, signature)
+	args := append(append([]any{}, values...), opID, deadline, signature)
 	packed, err := method.Inputs.Pack(args...)
 	if err != nil {
 		return nil, fmt.Errorf("%w: arguments do not pack: %v", ErrArgumentMismatch, err)
@@ -120,10 +132,11 @@ func parseCapabilityFragment(abiFragment map[string]any) (abi.Method, error) {
 	if len(parsed.Methods) != 1 {
 		return abi.Method{}, fmt.Errorf("%w: fragment must declare exactly one function", ErrInvalidABIFragment)
 	}
+	var method abi.Method
 	for _, m := range parsed.Methods {
-		return m, nil
+		method = m
 	}
-	return abi.Method{}, fmt.Errorf("%w: fragment declares no function", ErrInvalidABIFragment)
+	return method, nil
 }
 
 // capabilityParams returns the method's inputs minus the trailing
@@ -141,11 +154,14 @@ func capabilityParams(method abi.Method) abi.Arguments {
 	return inputs
 }
 
-func requireNonNegativeInt(n *big.Int, name string) (*big.Int, error) {
-	if n == nil || n.Sign() < 0 {
-		return nil, fmt.Errorf("%w: %s must be a non-negative integer", ErrInvalidAuthorization, name)
+// requireUint256 rejects values go-ethereum would otherwise pack as a wrapped
+// two's-complement number: the calldata would carry a different value than
+// the one the owner signed.
+func requireUint256(n *big.Int, name string) error {
+	if n == nil || n.Sign() < 0 || n.BitLen() > 256 {
+		return fmt.Errorf("%w: %s must be an integer in [0, 2^256)", ErrInvalidAuthorization, name)
 	}
-	return n, nil
+	return nil
 }
 
 // capabilityArgumentValues decodes canonically encoded arguments into the Go

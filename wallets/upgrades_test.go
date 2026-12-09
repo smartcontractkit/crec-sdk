@@ -252,6 +252,7 @@ func TestClient_ResolveUpgradeTarget_And_UpgradeWallet(t *testing.T) {
 
 		_, err = env.client.ResolveUpgradeTarget(context.Background(), other.WalletId, "2025.09.0")
 		require.ErrorIs(t, err, ErrNoDeploymentOnNetwork)
+		require.ErrorIs(t, err, apierror.ErrWalletTypeVersionNotDeployed)
 	})
 
 	t.Run("TargetVersionNotFound", func(t *testing.T) {
@@ -334,6 +335,9 @@ func TestClient_UpgradeWallet_Behaviour(t *testing.T) {
 					Deadline:    time.Now().Add(time.Hour),
 				})
 				require.ErrorIs(t, err, tc.want)
+				if tc.want == ErrTargetTypeMismatch {
+					require.ErrorIs(t, err, apierror.ErrWalletUpgradeTypeMismatch)
+				}
 				assert.Zero(t, owner.calls.Load(), "owner must not sign a submission that is rejected")
 			})
 		}

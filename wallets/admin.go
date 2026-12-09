@@ -13,6 +13,7 @@ import (
 
 	apiClient "github.com/smartcontractkit/crec-api-go/client"
 
+	"github.com/smartcontractkit/crec-sdk/apierror"
 	"github.com/smartcontractkit/crec-sdk/transact/adminop"
 	"github.com/smartcontractkit/crec-sdk/transact/eip712"
 	"github.com/smartcontractkit/crec-sdk/transact/signer"
@@ -23,7 +24,6 @@ import (
 var (
 	ErrOwnerSignerRequired   = errors.New("owner signer is required")
 	ErrUpgradeTargetRequired = errors.New("upgrade target is required")
-	ErrTargetTypeMismatch    = errors.New("upgrade target belongs to a different wallet type")
 	ErrWalletAddressMissing  = errors.New("wallet has no address")
 	ErrDeadlineRequired      = errors.New("deadline is required and must be in the future")
 	ErrUpgradeFailed         = errors.New("wallet upgrade failed")
@@ -32,12 +32,23 @@ var (
 	ErrAdminOperationExpired = errors.New("wallet admin operation expired")
 	ErrNoVersionRecorded     = errors.New("wallet has no recorded implementation version")
 	ErrAwaitTimeout          = errors.New("timed out waiting for a terminal outcome")
+
+	// The client-side checks below catch, before signing, conditions the
+	// courier would reject. Each wraps the matching apierror sentinel, so
+	// errors.Is against the apierror value matches either origin.
+
 	// ErrNoDeploymentOnNetwork is returned when the resolved version has no
 	// deployment on the wallet's network.
-	ErrNoDeploymentOnNetwork = errors.New("version not deployed on the wallet's network")
+	ErrNoDeploymentOnNetwork = fmt.Errorf("version not deployed on the wallet's network: %w",
+		apierror.ErrWalletTypeVersionNotDeployed)
 	// ErrCapabilityNotPublished is returned when the wallet's recorded version
 	// does not publish the named capability in the catalog.
-	ErrCapabilityNotPublished = errors.New("capability not published by the wallet's recorded version")
+	ErrCapabilityNotPublished = fmt.Errorf("capability not published by the wallet's recorded version: %w",
+		apierror.ErrWalletCapabilityNotSupported)
+	// ErrTargetTypeMismatch is returned when the upgrade target belongs to a
+	// different wallet type than the wallet.
+	ErrTargetTypeMismatch = fmt.Errorf("upgrade target belongs to a different wallet type: %w",
+		apierror.ErrWalletUpgradeTypeMismatch)
 )
 
 // UpgradeTarget is the resolved, inspectable fact an upgrade commits to: the

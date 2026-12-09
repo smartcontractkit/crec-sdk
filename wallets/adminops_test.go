@@ -211,6 +211,7 @@ func TestClient_SubmitAdminOperation(t *testing.T) {
 				Deadline:    time.Now().Add(time.Hour),
 			})
 		require.ErrorIs(t, err, ErrCapabilityNotPublished)
+		require.ErrorIs(t, err, apierror.ErrWalletCapabilityNotSupported)
 	})
 }
 

@@ -14,7 +14,8 @@ import (
 	"github.com/smartcontractkit/crec-sdk/apierror"
 )
 
-// Upgrade and administrative operation errors.
+// Upgrade errors. The relay-constraint errors also apply to administrative
+// operations, which share the same submission shape.
 var (
 	// Validation errors
 	ErrVersionRequired               = errors.New("implementation version is required")
@@ -22,8 +23,6 @@ var (
 	ErrImplementationAddressRequired = errors.New("implementation address is required")
 	ErrInvalidImplementationAddress  = errors.New("implementation address must be a valid hex address")
 	ErrUpgradeIDRequired             = errors.New("upgrade ID is required")
-	ErrAdminOperationIDRequired      = errors.New("admin operation ID is required")
-	ErrCapabilityRequired            = errors.New("capability is required")
 	ErrAuthorizationDeadline         = errors.New("authorization deadline must be positive")
 	ErrAuthorizationSignature        = errors.New("authorization signature is required")
 	ErrOperationSignatureRequired    = errors.New("the relayed operation must be signed")
@@ -31,15 +30,11 @@ var (
 	ErrOperationDeadlineMismatch     = errors.New("operation deadline must equal the authorization deadline")
 	ErrOperationIDCollision          = errors.New("authorization wallet_operation_id must differ from the operation's")
 	ErrSingleTransactionRequired     = errors.New("the relayed operation carries exactly one transaction")
-	ErrArgumentsRequired             = errors.New("arguments are required")
 
 	// API operation errors
-	ErrCreateUpgrade        = errors.New("failed to create wallet upgrade")
-	ErrListUpgrades         = errors.New("failed to list wallet upgrades")
-	ErrGetUpgrade           = errors.New("failed to get wallet upgrade")
-	ErrCreateAdminOperation = errors.New("failed to create wallet admin operation")
-	ErrListAdminOperations  = errors.New("failed to list wallet admin operations")
-	ErrGetAdminOperation    = errors.New("failed to get wallet admin operation")
+	ErrCreateUpgrade = errors.New("failed to create wallet upgrade")
+	ErrListUpgrades  = errors.New("failed to list wallet upgrades")
+	ErrGetUpgrade    = errors.New("failed to get wallet upgrade")
 )
 
 // CreateUpgradeInput defines the parameters for submitting a client-signed

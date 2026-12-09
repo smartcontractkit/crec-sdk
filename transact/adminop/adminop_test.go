@@ -195,3 +195,52 @@ func TestPackUpgradeMatchesReferenceABI(t *testing.T) {
 	require.Equal(t, "0xb27a09a9", "0x"+hex.EncodeToString(packed[:4]),
 		"upgradeToWithAuthorization selector drifted from the contract")
 }
+
+func TestPack_AuthorizationIntegerRange(t *testing.T) {
+	maxUint256 := new(big.Int).Sub(new(big.Int).Lsh(big.NewInt(1), 256), big.NewInt(1))
+	cases := map[string]struct {
+		n     *big.Int
+		valid bool
+	}{
+		"Nil":        {nil, false},
+		"Negative":   {big.NewInt(-1), false},
+		"TwoTo256":   {new(big.Int).Lsh(big.NewInt(1), 256), false},
+		"Zero":       {big.NewInt(0), true},
+		"MaxUint256": {maxUint256, true},
+	}
+	args := map[string]any{"signer": "0x9f644089295bfa1402231508116aaac15c3d7c87", "allowed": true}
+	impl := common.HexToAddress("0x9fe46736679d2d9a65f0992f2272de9f3c7fa6e0")
+	one := big.NewInt(1)
+
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			check := func(t *testing.T, err error) {
+				if tc.valid {
+					require.NoError(t, err)
+				} else {
+					require.ErrorIs(t, err, ErrInvalidAuthorization)
+				}
+			}
+			for field, packs := range map[string]func() error{
+				"capability/opId": func() error {
+					_, err := PackCapabilityCall(setSignerAllowedFragment, args, tc.n, one, nil)
+					return err
+				},
+				"capability/deadline": func() error {
+					_, err := PackCapabilityCall(setSignerAllowedFragment, args, one, tc.n, nil)
+					return err
+				},
+				"upgrade/opId": func() error {
+					_, err := PackUpgradeToWithAuthorization(impl, tc.n, one, nil)
+					return err
+				},
+				"upgrade/deadline": func() error {
+					_, err := PackUpgradeToWithAuthorization(impl, one, tc.n, nil)
+					return err
+				},
+			} {
+				t.Run(field, func(t *testing.T) { check(t, packs()) })
+			}
+		})
+	}
+}
