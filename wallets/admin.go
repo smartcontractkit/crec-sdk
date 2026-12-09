@@ -163,6 +163,14 @@ func (c *Client) UpgradeWallet(
 	if target == nil {
 		return nil, ErrUpgradeTargetRequired
 	}
+	// Checked before signing: CreateUpgrade rejects these, and failing after
+	// the owner signs would leave a live authorization behind an error.
+	if target.Version == "" {
+		return nil, ErrTargetVersionRequired
+	}
+	if !common.IsHexAddress(target.ImplementationAddress) {
+		return nil, ErrInvalidImplementationAddress
+	}
 	if opts.OwnerSigner == nil {
 		return nil, ErrOwnerSignerRequired
 	}
@@ -365,6 +373,9 @@ func (c *Client) SubmitAdminOperation(
 	if capability == "" {
 		return nil, ErrCapabilityRequired
 	}
+	if arguments == nil {
+		return nil, ErrArgumentsRequired
+	}
 	if opts.OwnerSigner == nil {
 		return nil, ErrOwnerSignerRequired
 	}
@@ -423,6 +434,13 @@ func (c *Client) SubmitAdminOperation(
 
 	handler, err := eip712.NewHandler(&eip712.Options{Logger: c.logger})
 	if err != nil {
+		return nil, err
+	}
+
+	// adminop's canonical-argument checks are stricter than the EIP-712
+	// encoder's, so run them with a placeholder signature before the owner
+	// signs: a rejection after signing would leave a live authorization behind.
+	if _, err := adminop.PackCapabilityCall(descriptor.AbiFragment, arguments, authOpID, deadline, nil); err != nil {
 		return nil, err
 	}
 
