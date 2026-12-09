@@ -145,7 +145,9 @@ type AdminOptions struct {
 // signed self-call operation on the wallet, submits it, and polls until the
 // outcome is terminal. On a failed or expired outcome it returns the upgrade
 // alongside [ErrUpgradeFailed] (with the verbatim revert reason) or
-// [ErrUpgradeExpired].
+// [ErrUpgradeExpired]. If polling fails or times out after submission, it
+// returns the submitted upgrade alongside the error; resume with
+// [Client.AwaitUpgrade].
 //
 // Parameters:
 //   - ctx: The context for the request.
@@ -205,7 +207,13 @@ func (c *Client) UpgradeWallet(
 		return nil, err
 	}
 
-	return c.AwaitUpgrade(ctx, walletID, upgrade.UpgradeId, opts.PollInterval, opts.PollTimeout)
+	awaited, err := c.AwaitUpgrade(ctx, walletID, upgrade.UpgradeId, opts.PollInterval, opts.PollTimeout)
+	if awaited == nil {
+		// The upgrade exists server-side; keep its ID with the caller so they
+		// can resume with AwaitUpgrade.
+		return upgrade, err
+	}
+	return awaited, err
 }
 
 // AwaitUpgrade polls the upgrade until its outcome is terminal (succeeded,
@@ -231,7 +239,9 @@ func (c *Client) AwaitUpgrade(
 // wallet operation for a capability the wallet's recorded version publishes:
 // it resolves the capability from the catalog, signs its pinned EIP-712 struct
 // with the owner identity, relays the packed call as a signed self-call
-// operation, submits it, and polls until the outcome is terminal. Arguments
+// operation, submits it, and polls until the outcome is terminal. If polling
+// fails or times out after submission, it returns the submitted operation
+// alongside the error; resume with [Client.AwaitAdminOperation]. Arguments
 // must be canonically encoded exactly as submitted (integers as decimal
 // strings, addresses and byte strings lowercase 0x hex, booleans and strings
 // as JSON values).
@@ -305,7 +315,13 @@ func (c *Client) SubmitAdminOperation(
 		return nil, err
 	}
 
-	return c.AwaitAdminOperation(ctx, walletID, adminOp.AdminOperationId, opts.PollInterval, opts.PollTimeout)
+	awaited, err := c.AwaitAdminOperation(ctx, walletID, adminOp.AdminOperationId, opts.PollInterval, opts.PollTimeout)
+	if awaited == nil {
+		// The operation exists server-side; keep its ID with the caller so they
+		// can resume with AwaitAdminOperation.
+		return adminOp, err
+	}
+	return awaited, err
 }
 
 // AwaitAdminOperation polls the administrative operation until its outcome is
@@ -446,7 +462,9 @@ func (c *Client) signRelay(
 
 // awaitOutcome polls get until outcome reports a terminal state or the timeout
 // elapses, mapping failed and expired to the flow's sentinels. Non-positive
-// pollInterval and pollTimeout default to 1s and 5 minutes.
+// pollInterval and pollTimeout default to 1s and 5 minutes. An error wraps
+// [ErrAwaitTimeout] exactly when pollTimeout elapsed, whether mid-request or
+// between polls; a cancelled parent context is returned as is.
 func awaitOutcome[T any](
 	ctx context.Context,
 	pollInterval, pollTimeout time.Duration,
@@ -460,13 +478,19 @@ func awaitOutcome[T any](
 	if pollTimeout <= 0 {
 		pollTimeout = 5 * time.Minute
 	}
-	ctx, cancel := context.WithTimeout(ctx, pollTimeout)
+	ctx, cancel := context.WithTimeoutCause(ctx, pollTimeout, ErrAwaitTimeout)
 	defer cancel()
+	timedOut := func(err error) error {
+		if errors.Is(context.Cause(ctx), ErrAwaitTimeout) {
+			return fmt.Errorf("%w: %w", ErrAwaitTimeout, err)
+		}
+		return err
+	}
 
 	for {
 		res, err := get(ctx)
 		if err != nil {
-			return nil, err
+			return nil, timedOut(err)
 		}
 		state, failureReason := outcome(res)
 		switch state {
@@ -484,7 +508,7 @@ func awaitOutcome[T any](
 
 		select {
 		case <-ctx.Done():
-			return nil, fmt.Errorf("%w: %w", ErrAwaitTimeout, ctx.Err())
+			return nil, timedOut(ctx.Err())
 		case <-time.After(pollInterval):
 		}
 	}
