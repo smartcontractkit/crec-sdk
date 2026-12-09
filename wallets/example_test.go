@@ -85,7 +85,7 @@ func Example_upgradeWalletEndToEnd() {
 		target.CurrentVersion, target.Version, target.ImplementationAddress)
 
 	// Sign, submit, and poll the upgrade to a terminal outcome.
-	upgrade, err := client.UpgradeWallet(ctx, wallet.WalletId, target, wallets.UpgradeOptions{
+	upgrade, err := client.UpgradeWallet(ctx, wallet.WalletId, target, wallets.AdminOptions{
 		OwnerSigner:  ownerSigner,
 		Deadline:     time.Now().Add(time.Hour),
 		PollInterval: 10 * time.Millisecond,
@@ -103,7 +103,7 @@ func Example_upgradeWalletEndToEnd() {
 			"signer":  "0x9f644089295bfa1402231508116aaac15c3d7c87",
 			"allowed": true,
 		},
-		wallets.AdminOperationOptions{
+		wallets.AdminOptions{
 			OwnerSigner:  ownerSigner,
 			Deadline:     time.Now().Add(time.Hour),
 			PollInterval: 10 * time.Millisecond,

@@ -21,7 +21,7 @@ func upgradeToLatest(t *testing.T, env *mockTestEnv, wallet *apiClient.Wallet) {
 	ctx := context.Background()
 	target, err := env.client.ResolveUpgradeTarget(ctx, wallet.WalletId, "2025.09.0")
 	require.NoError(t, err)
-	_, err = env.client.UpgradeWallet(ctx, wallet.WalletId, target, UpgradeOptions{
+	_, err = env.client.UpgradeWallet(ctx, wallet.WalletId, target, AdminOptions{
 		OwnerSigner:  env.signer,
 		Deadline:     time.Now().Add(time.Hour),
 		PollInterval: 10 * time.Millisecond,
@@ -183,7 +183,7 @@ func TestClient_SubmitAdminOperation(t *testing.T) {
 				"signer":  "0x9f644089295bfa1402231508116aaac15c3d7c87",
 				"allowed": true,
 			},
-			AdminOperationOptions{
+			AdminOptions{
 				OwnerSigner:  env.signer,
 				Deadline:     time.Now().Add(time.Hour),
 				PollInterval: 10 * time.Millisecond,
@@ -205,7 +205,7 @@ func TestClient_SubmitAdminOperation(t *testing.T) {
 				"signer":  "0x9f644089295bfa1402231508116aaac15c3d7c87",
 				"allowed": true,
 			},
-			AdminOperationOptions{
+			AdminOptions{
 				OwnerSigner: env.signer,
 				Deadline:    time.Now().Add(time.Hour),
 			})

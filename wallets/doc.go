@@ -129,7 +129,7 @@
 //	target, err := client.Wallets.ResolveUpgradeTarget(ctx, walletID, "2025.09.0")
 //	// show target.Version and target.ImplementationAddress for owner inspection
 //
-//	upgrade, err := client.Wallets.UpgradeWallet(ctx, walletID, target, wallets.UpgradeOptions{
+//	upgrade, err := client.Wallets.UpgradeWallet(ctx, walletID, target, wallets.AdminOptions{
 //	    OwnerSigner: ownerSigner, // signs the authorization
 //	    Deadline:    time.Now().Add(time.Hour),
 //	})
@@ -148,7 +148,7 @@
 //
 //	adminOp, err := client.Wallets.SubmitAdminOperation(ctx, walletID, "setSignerAllowed",
 //	    map[string]any{"signer": "0x123...", "allowed": true},
-//	    wallets.AdminOperationOptions{
+//	    wallets.AdminOptions{
 //	        OwnerSigner: ownerSigner,
 //	        Deadline:    time.Now().Add(time.Hour),
 //	    })

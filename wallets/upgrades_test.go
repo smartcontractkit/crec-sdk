@@ -222,7 +222,7 @@ func TestClient_ResolveUpgradeTarget_And_UpgradeWallet(t *testing.T) {
 		assert.False(t, target.IsDefaultOnNetwork)
 
 		// Sign, submit, and poll to a terminal outcome.
-		upgrade, err := env.client.UpgradeWallet(ctx, wallet.WalletId, target, UpgradeOptions{
+		upgrade, err := env.client.UpgradeWallet(ctx, wallet.WalletId, target, AdminOptions{
 			OwnerSigner:  env.signer,
 			Deadline:     time.Now().Add(time.Hour),
 			PollInterval: 10 * time.Millisecond,
@@ -267,18 +267,18 @@ func TestClient_ResolveUpgradeTarget_And_UpgradeWallet(t *testing.T) {
 		target, err := env.client.ResolveUpgradeTarget(context.Background(), wallet.WalletId, "2025.09.0")
 		require.NoError(t, err)
 
-		_, err = env.client.UpgradeWallet(context.Background(), wallet.WalletId, nil, UpgradeOptions{
+		_, err = env.client.UpgradeWallet(context.Background(), wallet.WalletId, nil, AdminOptions{
 			OwnerSigner: env.signer,
 			Deadline:    time.Now().Add(time.Hour),
 		})
 		require.ErrorIs(t, err, ErrUpgradeTargetRequired)
 
-		_, err = env.client.UpgradeWallet(context.Background(), wallet.WalletId, target, UpgradeOptions{
+		_, err = env.client.UpgradeWallet(context.Background(), wallet.WalletId, target, AdminOptions{
 			Deadline: time.Now().Add(time.Hour),
 		})
 		require.ErrorIs(t, err, ErrOwnerSignerRequired)
 
-		_, err = env.client.UpgradeWallet(context.Background(), wallet.WalletId, target, UpgradeOptions{
+		_, err = env.client.UpgradeWallet(context.Background(), wallet.WalletId, target, AdminOptions{
 			OwnerSigner: env.signer,
 		})
 		require.ErrorIs(t, err, ErrDeadlineRequired)
