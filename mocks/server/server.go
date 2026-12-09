@@ -1170,14 +1170,14 @@ func (s *MockServer) admitWalletUpgrade(walletID openapiTypes.UUID, request stds
 	return upgrade, nil
 }
 
-func (s *MockServer) CreateWalletUpgrade(w http.ResponseWriter, r *http.Request, walletId openapiTypes.UUID) {
+func (s *MockServer) CreateWalletUpgrade(w http.ResponseWriter, r *http.Request, walletID openapiTypes.UUID) {
 	var request stdserver.CreateWalletUpgrade
 	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
 
-	upgrade, reject := s.admitWalletUpgrade(walletId, request)
+	upgrade, reject := s.admitWalletUpgrade(walletID, request)
 	if reject != nil {
 		reject(w)
 		return
@@ -1222,7 +1222,7 @@ func checkUpgradeCalldata(request stdserver.CreateWalletUpgrade) string {
 	return ""
 }
 
-func (s *MockServer) ListWalletUpgrades(w http.ResponseWriter, r *http.Request, walletId openapiTypes.UUID, params stdserver.ListWalletUpgradesParams) {
+func (s *MockServer) ListWalletUpgrades(w http.ResponseWriter, r *http.Request, walletID openapiTypes.UUID, params stdserver.ListWalletUpgradesParams) {
 	limit := 50
 	offset := 0
 	if params.Limit != nil && *params.Limit > 0 {
@@ -1233,7 +1233,7 @@ func (s *MockServer) ListWalletUpgrades(w http.ResponseWriter, r *http.Request, 
 	}
 
 	s.mu.RLock()
-	if s.findWalletIdx(walletId) == -1 {
+	if s.findWalletIdx(walletID) == -1 {
 		s.mu.RUnlock()
 		writeApplicationError(w, http.StatusNotFound, stdserver.NOTFOUND,
 			stdserver.ApplicationErrorCodeWalletNotFound, "wallet not found")
@@ -1245,7 +1245,7 @@ func (s *MockServer) ListWalletUpgrades(w http.ResponseWriter, r *http.Request, 
 
 	filtered := []stdserver.WalletUpgrade{}
 	for _, up := range upgrades {
-		if up.WalletId != walletId {
+		if up.WalletId != walletID {
 			continue
 		}
 		if params.Source != nil && up.Source != *params.Source {
@@ -1271,17 +1271,17 @@ func (s *MockServer) ListWalletUpgrades(w http.ResponseWriter, r *http.Request, 
 	_ = json.NewEncoder(w).Encode(stdserver.WalletUpgradeList{Data: data, HasMore: end < len(filtered)})
 }
 
-func (s *MockServer) GetWalletUpgrade(w http.ResponseWriter, r *http.Request, walletId openapiTypes.UUID, upgradeId openapiTypes.UUID) {
+func (s *MockServer) GetWalletUpgrade(w http.ResponseWriter, r *http.Request, walletID openapiTypes.UUID, upgradeID openapiTypes.UUID) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 
-	if s.findWalletIdx(walletId) == -1 {
+	if s.findWalletIdx(walletID) == -1 {
 		writeApplicationError(w, http.StatusNotFound, stdserver.NOTFOUND,
 			stdserver.ApplicationErrorCodeWalletNotFound, "wallet not found")
 		return
 	}
 	for _, up := range s.upgrades {
-		if up.WalletId == walletId && up.UpgradeId == upgradeId {
+		if up.WalletId == walletID && up.UpgradeId == upgradeID {
 			w.Header().Set("Content-Type", "application/json")
 			w.WriteHeader(http.StatusOK)
 			_ = json.NewEncoder(w).Encode(up)
@@ -1379,14 +1379,14 @@ func (s *MockServer) admitWalletAdminOperation(walletID openapiTypes.UUID, reque
 	return adminOp, nil
 }
 
-func (s *MockServer) CreateWalletAdminOperation(w http.ResponseWriter, r *http.Request, walletId openapiTypes.UUID) {
+func (s *MockServer) CreateWalletAdminOperation(w http.ResponseWriter, r *http.Request, walletID openapiTypes.UUID) {
 	var request stdserver.CreateWalletAdminOperation
 	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
 
-	adminOp, reject := s.admitWalletAdminOperation(walletId, request)
+	adminOp, reject := s.admitWalletAdminOperation(walletID, request)
 	if reject != nil {
 		reject(w)
 		return
@@ -1448,7 +1448,7 @@ func checkCapabilityCalldata(descriptor stdserver.WalletCapabilityDescriptor, re
 	return ""
 }
 
-func (s *MockServer) ListWalletAdminOperations(w http.ResponseWriter, r *http.Request, walletId openapiTypes.UUID, params stdserver.ListWalletAdminOperationsParams) {
+func (s *MockServer) ListWalletAdminOperations(w http.ResponseWriter, r *http.Request, walletID openapiTypes.UUID, params stdserver.ListWalletAdminOperationsParams) {
 	limit := 50
 	offset := 0
 	if params.Limit != nil && *params.Limit > 0 {
@@ -1459,7 +1459,7 @@ func (s *MockServer) ListWalletAdminOperations(w http.ResponseWriter, r *http.Re
 	}
 
 	s.mu.RLock()
-	if s.findWalletIdx(walletId) == -1 {
+	if s.findWalletIdx(walletID) == -1 {
 		s.mu.RUnlock()
 		writeApplicationError(w, http.StatusNotFound, stdserver.NOTFOUND,
 			stdserver.ApplicationErrorCodeWalletNotFound, "wallet not found")
@@ -1471,7 +1471,7 @@ func (s *MockServer) ListWalletAdminOperations(w http.ResponseWriter, r *http.Re
 
 	filtered := []stdserver.WalletAdminOperation{}
 	for _, op := range adminOps {
-		if op.WalletId != walletId {
+		if op.WalletId != walletID {
 			continue
 		}
 		filtered = append(filtered, op)
@@ -1491,17 +1491,17 @@ func (s *MockServer) ListWalletAdminOperations(w http.ResponseWriter, r *http.Re
 	_ = json.NewEncoder(w).Encode(stdserver.WalletAdminOperationList{Data: data, HasMore: end < len(filtered)})
 }
 
-func (s *MockServer) GetWalletAdminOperation(w http.ResponseWriter, r *http.Request, walletId openapiTypes.UUID, adminOperationId openapiTypes.UUID) {
+func (s *MockServer) GetWalletAdminOperation(w http.ResponseWriter, r *http.Request, walletID openapiTypes.UUID, adminOperationID openapiTypes.UUID) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 
-	if s.findWalletIdx(walletId) == -1 {
+	if s.findWalletIdx(walletID) == -1 {
 		writeApplicationError(w, http.StatusNotFound, stdserver.NOTFOUND,
 			stdserver.ApplicationErrorCodeWalletNotFound, "wallet not found")
 		return
 	}
 	for _, op := range s.adminOps {
-		if op.WalletId == walletId && op.AdminOperationId == adminOperationId {
+		if op.WalletId == walletID && op.AdminOperationId == adminOperationID {
 			w.Header().Set("Content-Type", "application/json")
 			w.WriteHeader(http.StatusOK)
 			_ = json.NewEncoder(w).Encode(op)
@@ -1621,14 +1621,14 @@ func mockCapabilities(walletType stdserver.WalletType) []stdserver.WalletCapabil
 		{
 			Name: "cancelOperation",
 			AbiFragment: fragment("cancelOperationWithAuthorization",
-				map[string]any{"name": "operationId", "type": "uint256"}),
-			Eip712Type: "CancelOperationAuthorization(uint256 operationId,uint256 opId,uint256 deadline)",
+				map[string]any{"name": "operationID", "type": "uint256"}),
+			Eip712Type: "CancelOperationAuthorization(uint256 operationID,uint256 opId,uint256 deadline)",
 		},
 		{
 			Name: "cancelAdminOperation",
 			AbiFragment: fragment("cancelAdminOperationWithAuthorization",
-				map[string]any{"name": "adminOperationId", "type": "uint256"}),
-			Eip712Type: "CancelAdminOperationAuthorization(uint256 adminOperationId,uint256 opId,uint256 deadline)",
+				map[string]any{"name": "adminOperationID", "type": "uint256"}),
+			Eip712Type: "CancelAdminOperationAuthorization(uint256 adminOperationID,uint256 opId,uint256 deadline)",
 		},
 	}
 	switch walletType {
