@@ -93,9 +93,8 @@ func TestAwaitOutcome(t *testing.T) {
 				return nil, ctx.Err()
 			},
 			fakeOutcome, errTestFailed, errTestExpired)
-		// TODO(human): assert what a caller-cancelled context must (and must
-		// not) look like to errors.Is.
-		_ = err
+		require.ErrorIs(t, err, context.Canceled)
+		assert.NotErrorIs(t, err, ErrAwaitTimeout)
 	})
 
 	t.Run("NonTimeoutErrorUnwrapped", func(t *testing.T) {
