@@ -113,7 +113,7 @@
 // deployments. Consumers use it to discover upgrade targets and the
 // administrative capabilities a wallet's recorded version accepts:
 //
-//	versions, hasMore, err := client.Wallets.ListTypeVersions(ctx, "ecdsa", wallets.ListTypeVersionsInput{
+//	versions, err := client.Wallets.ListTypeVersions(ctx, "ecdsa", wallets.ListTypeVersionsInput{
 //	    ChainSelector: &wallet.ChainSelector, // resolve addresses for the wallet's network
 //	})
 //

@@ -38,16 +38,16 @@ type ListTypeVersionsInput struct {
 //   - walletType: The wallet type (e.g., "ecdsa", "protected_ecdsa").
 //   - input: The list filters.
 //
-// Returns the versions and a boolean indicating if there are more results.
+// Returns every matching version; the list is complete and not paginated.
 func (c *Client) ListTypeVersions(
 	ctx context.Context,
 	walletType apiClient.WalletType,
 	input ListTypeVersionsInput,
-) ([]apiClient.WalletTypeVersion, bool, error) {
+) ([]apiClient.WalletTypeVersion, error) {
 	c.logger.Debug("Listing wallet type versions", "wallet_type", walletType, "filters", input)
 
 	if walletType == "" {
-		return nil, false, ErrWalletTypeRequired
+		return nil, ErrWalletTypeRequired
 	}
 
 	params := apiClient.ListWalletTypeVersionsParams{
@@ -58,31 +58,29 @@ func (c *Client) ListTypeVersions(
 	resp, err := c.apiClient.ListWalletTypeVersionsWithResponse(ctx, walletType, &params)
 	if err != nil {
 		c.logger.Error("Failed to list wallet type versions", "error", err)
-		return nil, false, fmt.Errorf("%w: %w", ErrListTypeVersions, err)
+		return nil, fmt.Errorf("%w: %w", ErrListTypeVersions, err)
 	}
 
 	if resp == nil {
-		return nil, false, fmt.Errorf("%w: %w", ErrListTypeVersions, apierror.ErrNilResponse)
+		return nil, fmt.Errorf("%w: %w", ErrListTypeVersions, apierror.ErrNilResponse)
 	}
 
 	switch resp.StatusCode() {
 	case http.StatusOK:
 		if resp.JSON200 == nil {
-			return nil, false, fmt.Errorf("%w: %w", ErrListTypeVersions, apierror.ErrNilResponseBody)
+			return nil, fmt.Errorf("%w: %w", ErrListTypeVersions, apierror.ErrNilResponseBody)
 		}
 		c.logger.Debug("Wallet type versions listed successfully",
 			"wallet_type", walletType,
 			"count", len(resp.JSON200.Data))
-		return resp.JSON200.Data, resp.JSON200.HasMore, nil
-	case http.StatusNotFound:
-		c.logger.Warn(
-			apierror.NotFoundWarnMessage(resp.JSON404, "listing wallet type versions", nil),
+		return resp.JSON200.Data, nil
+	case http.StatusBadRequest:
+		c.logger.Warn("Validation error when listing wallet type versions",
 			"wallet_type", walletType,
-			"code", apierror.NotFoundCode(resp.JSON404),
-		)
-		return nil, false, apierror.WrapNotFound(resp.JSON404, ErrListTypeVersions, "wallet type "+string(walletType))
+			"code", apierror.ValidationCode(resp.JSON400))
+		return nil, apierror.WrapValidation(resp.JSON400, ErrListTypeVersions)
 	default:
-		return nil, false, apierror.HandleErrorStatus(resp.StatusCode(), resp.JSON401, resp.JSON403, ErrListTypeVersions, "listing wallet type versions", resp.Body, c.logger)
+		return nil, apierror.HandleErrorStatus(resp.StatusCode(), resp.JSON401, resp.JSON403, ErrListTypeVersions, "listing wallet type versions", resp.Body, c.logger)
 	}
 }
 

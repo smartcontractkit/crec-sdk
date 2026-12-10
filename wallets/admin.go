@@ -157,8 +157,8 @@ type AdminOptions struct {
 // outcome is terminal. On a failed or expired outcome it returns the upgrade
 // alongside [ErrUpgradeFailed] (with the verbatim revert reason) or
 // [ErrUpgradeExpired]. If polling fails or times out after submission, it
-// returns the submitted upgrade alongside the error; resume with
-// [Client.AwaitUpgrade].
+// returns a nil upgrade and an error naming the submitted upgrade ID; resume
+// with [Client.AwaitUpgrade].
 //
 // Parameters:
 //   - ctx: The context for the request.
@@ -208,21 +208,22 @@ func (c *Client) UpgradeWallet(
 		return nil, err
 	}
 
-	upgrade, err := c.CreateUpgrade(ctx, walletID, CreateUpgradeInput{
-		TargetVersion:         target.Version,
-		ImplementationAddress: target.ImplementationAddress,
-		Authorization:         authorization,
-		Operation:             operation,
+	accepted, err := c.CreateUpgrade(ctx, walletID, CreateUpgradeInput{
+		TargetVersion: target.Version,
+		Authorization: authorization,
+		Operation:     operation,
 	})
 	if err != nil {
 		return nil, err
 	}
 
-	awaited, err := c.AwaitUpgrade(ctx, walletID, upgrade.UpgradeId, opts.PollInterval, opts.PollTimeout)
+	awaited, err := c.AwaitUpgrade(ctx, walletID, accepted.UpgradeId, opts.PollInterval, opts.PollTimeout)
 	if awaited == nil {
 		// The upgrade exists server-side; keep its ID with the caller so they
 		// can resume with AwaitUpgrade.
-		return upgrade, err
+		// TODO(human): decide how the caller gets accepted.UpgradeId back when
+		// polling fails or times out. err wraps ErrAwaitTimeout on timeout.
+		return nil, fmt.Errorf("awaiting upgrade %s: %w", accepted.UpgradeId, err)
 	}
 	return awaited, err
 }
@@ -240,7 +241,7 @@ func (c *Client) AwaitUpgrade(
 		func(ctx context.Context) (*apiClient.WalletUpgrade, error) {
 			return c.GetUpgrade(ctx, walletID, upgradeID)
 		},
-		func(u *apiClient.WalletUpgrade) (apiClient.WalletUpgradeOutcome, *string) {
+		func(u *apiClient.WalletUpgrade) (apiClient.WalletActionOutcome, *string) {
 			return u.Outcome, u.FailureReason
 		},
 		ErrUpgradeFailed, ErrUpgradeExpired)
@@ -348,7 +349,7 @@ func (c *Client) AwaitAdminOperation(
 		func(ctx context.Context) (*apiClient.WalletAdminOperation, error) {
 			return c.GetAdminOperation(ctx, walletID, adminOperationID)
 		},
-		func(op *apiClient.WalletAdminOperation) (apiClient.WalletUpgradeOutcome, *string) {
+		func(op *apiClient.WalletAdminOperation) (apiClient.WalletActionOutcome, *string) {
 			return op.Outcome, op.FailureReason
 		},
 		ErrAdminOperationFailed, ErrAdminOperationExpired)
@@ -480,7 +481,7 @@ func awaitOutcome[T any](
 	ctx context.Context,
 	pollInterval, pollTimeout time.Duration,
 	get func(context.Context) (*T, error),
-	outcome func(*T) (apiClient.WalletUpgradeOutcome, *string),
+	outcome func(*T) (apiClient.WalletActionOutcome, *string),
 	errFailed, errExpired error,
 ) (*T, error) {
 	if pollInterval <= 0 {
@@ -505,17 +506,17 @@ func awaitOutcome[T any](
 		}
 		state, failureReason := outcome(res)
 		switch state {
-		case apiClient.WalletUpgradeOutcomePending:
+		case apiClient.WalletActionOutcomePending:
 			// Not settled yet: keep polling.
-		case apiClient.WalletUpgradeOutcomeSucceeded:
+		case apiClient.WalletActionOutcomeSucceeded:
 			return res, nil
-		case apiClient.WalletUpgradeOutcomeFailed:
+		case apiClient.WalletActionOutcomeFailed:
 			reason := ""
 			if failureReason != nil {
 				reason = *failureReason
 			}
 			return res, fmt.Errorf("%w: %s", errFailed, reason)
-		case apiClient.WalletUpgradeOutcomeExpired:
+		case apiClient.WalletActionOutcomeExpired:
 			return res, errExpired
 		}
 

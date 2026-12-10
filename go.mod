@@ -13,7 +13,7 @@ require (
 	github.com/oapi-codegen/runtime v1.4.2
 	github.com/smartcontractkit/chain-selectors v1.0.110
 	github.com/smartcontractkit/chainlink-common v0.10.0
-	github.com/smartcontractkit/crec-api-go v0.9.3-0.20261204204325-c1dec11b4bac
+	github.com/smartcontractkit/crec-api-go v0.9.3-0.20261210184549-ff5c31718b65
 	github.com/stretchr/testify v1.12.1
 	github.com/testcontainers/testcontainers-go v0.43.0
 	github.com/testcontainers/testcontainers-go/modules/vault v0.43.0

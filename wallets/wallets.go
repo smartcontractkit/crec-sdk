@@ -367,8 +367,9 @@ func (c *Client) Update(ctx context.Context, walletID uuid.UUID, input UpdateInp
 		return fmt.Errorf("%w: cannot exceed %d characters", ErrNameTooLong, MaxWalletNameLength)
 	}
 
-	updateWalletReq := apiClient.UpdateWallet{
-		Name: &input.Name,
+	var updateWalletReq apiClient.PatchWallet
+	if err := updateWalletReq.FromUpdateWallet(apiClient.UpdateWallet{Name: &input.Name}); err != nil {
+		return fmt.Errorf("%w: %w", ErrUpdateWallet, err)
 	}
 
 	resp, err := c.apiClient.UpdateWalletWithResponse(ctx, walletID, updateWalletReq)
@@ -417,9 +418,10 @@ func (c *Client) Archive(ctx context.Context, walletID uuid.UUID) error {
 		return ErrWalletIDRequired
 	}
 
-	archiveStatus := apiClient.WalletStatusArchived
-	archiveReq := apiClient.UpdateWallet{
-		Status: &archiveStatus,
+	archiveStatus := apiClient.UpdateWalletStatusArchived
+	var archiveReq apiClient.PatchWallet
+	if err := archiveReq.FromUpdateWallet(apiClient.UpdateWallet{Status: &archiveStatus}); err != nil {
+		return fmt.Errorf("%w: %w", ErrArchiveWallet, err)
 	}
 
 	resp, err := c.apiClient.UpdateWalletWithResponse(ctx, walletID, archiveReq)

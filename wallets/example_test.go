@@ -64,7 +64,7 @@ func Example_upgradeWalletEndToEnd() {
 
 	// Discover the published versions for the wallet's type, filtered to the
 	// wallet's chain so deployments carry the addresses to sign.
-	versions, _, err := client.ListTypeVersions(ctx, wallet.WalletType, wallets.ListTypeVersionsInput{
+	versions, err := client.ListTypeVersions(ctx, wallet.WalletType, wallets.ListTypeVersionsInput{
 		ChainSelector: &wallet.ChainSelector,
 	})
 	if err != nil {

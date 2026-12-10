@@ -115,8 +115,7 @@ func (e *mockTestEnv) buildUpgradeInput(
 	opSigHex := "0x" + common.Bytes2Hex(opSig)
 
 	return CreateUpgradeInput{
-		TargetVersion:         targetVersion,
-		ImplementationAddress: implementationAddress,
+		TargetVersion: targetVersion,
 		Authorization: apiClient.AdminAuthorization{
 			WalletOperationId: auth.OpID.String(),
 			Deadline:          deadline.Int64(),

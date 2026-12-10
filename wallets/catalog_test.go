@@ -35,9 +35,8 @@ func TestClient_ListTypeVersions(t *testing.T) {
 	t.Run("Success", func(t *testing.T) {
 		client, _ := setupMockClient(t)
 
-		versions, hasMore, err := client.ListTypeVersions(context.Background(), apiClient.WalletTypeECDSA, ListTypeVersionsInput{})
+		versions, err := client.ListTypeVersions(context.Background(), apiClient.WalletTypeECDSA, ListTypeVersionsInput{})
 		require.NoError(t, err)
-		assert.False(t, hasMore)
 		require.Len(t, versions, 2)
 
 		var foundDefault bool
@@ -57,7 +56,7 @@ func TestClient_ListTypeVersions(t *testing.T) {
 		client, _ := setupMockClient(t)
 		unknownChain := "999999"
 
-		versions, _, err := client.ListTypeVersions(context.Background(), apiClient.WalletTypeECDSA, ListTypeVersionsInput{
+		versions, err := client.ListTypeVersions(context.Background(), apiClient.WalletTypeECDSA, ListTypeVersionsInput{
 			ChainSelector: &unknownChain,
 		})
 		require.NoError(t, err)
@@ -70,11 +69,10 @@ func TestClient_ListTypeVersions(t *testing.T) {
 	t.Run("EmptyWalletType", func(t *testing.T) {
 		client, _ := setupMockClient(t)
 
-		versions, hasMore, err := client.ListTypeVersions(context.Background(), "", ListTypeVersionsInput{})
+		versions, err := client.ListTypeVersions(context.Background(), "", ListTypeVersionsInput{})
 		require.Error(t, err)
 		require.ErrorIs(t, err, ErrWalletTypeRequired)
 		assert.Nil(t, versions)
-		assert.False(t, hasMore)
 	})
 }
 

@@ -21,17 +21,17 @@ var (
 )
 
 type fakeSubmission struct {
-	outcome apiClient.WalletUpgradeOutcome
+	outcome apiClient.WalletActionOutcome
 	reason  *string
 }
 
-func fakeOutcome(s *fakeSubmission) (apiClient.WalletUpgradeOutcome, *string) {
+func fakeOutcome(s *fakeSubmission) (apiClient.WalletActionOutcome, *string) {
 	return s.outcome, s.reason
 }
 
 // awaitFake runs awaitOutcome against a getter that returns the given
 // outcomes in order, repeating the last one.
-func awaitFake(ctx context.Context, timeout time.Duration, outcomes ...apiClient.WalletUpgradeOutcome) (*fakeSubmission, int, error) {
+func awaitFake(ctx context.Context, timeout time.Duration, outcomes ...apiClient.WalletActionOutcome) (*fakeSubmission, int, error) {
 	calls := 0
 	reason := "execution reverted: Unauthorized()"
 	res, err := awaitOutcome(ctx, time.Millisecond, timeout,
@@ -45,25 +45,25 @@ func awaitFake(ctx context.Context, timeout time.Duration, outcomes ...apiClient
 }
 
 func TestAwaitOutcome(t *testing.T) {
-	pending := apiClient.WalletUpgradeOutcomePending
+	pending := apiClient.WalletActionOutcomePending
 
 	t.Run("SucceededAfterPending", func(t *testing.T) {
-		res, calls, err := awaitFake(context.Background(), time.Second, pending, pending, apiClient.WalletUpgradeOutcomeSucceeded)
+		res, calls, err := awaitFake(context.Background(), time.Second, pending, pending, apiClient.WalletActionOutcomeSucceeded)
 		require.NoError(t, err)
-		assert.Equal(t, apiClient.WalletUpgradeOutcomeSucceeded, res.outcome)
+		assert.Equal(t, apiClient.WalletActionOutcomeSucceeded, res.outcome)
 		assert.Equal(t, 3, calls)
 	})
 
 	t.Run("FailedCarriesReasonAndResult", func(t *testing.T) {
-		res, _, err := awaitFake(context.Background(), time.Second, apiClient.WalletUpgradeOutcomeFailed)
+		res, _, err := awaitFake(context.Background(), time.Second, apiClient.WalletActionOutcomeFailed)
 		require.ErrorIs(t, err, errTestFailed)
 		assert.Contains(t, err.Error(), "execution reverted: Unauthorized()")
 		require.NotNil(t, res)
-		assert.Equal(t, apiClient.WalletUpgradeOutcomeFailed, res.outcome)
+		assert.Equal(t, apiClient.WalletActionOutcomeFailed, res.outcome)
 	})
 
 	t.Run("ExpiredReturnsResult", func(t *testing.T) {
-		res, _, err := awaitFake(context.Background(), time.Second, apiClient.WalletUpgradeOutcomeExpired)
+		res, _, err := awaitFake(context.Background(), time.Second, apiClient.WalletActionOutcomeExpired)
 		require.ErrorIs(t, err, errTestExpired)
 		require.NotNil(t, res)
 	})

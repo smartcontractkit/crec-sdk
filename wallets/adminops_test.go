@@ -46,14 +46,14 @@ func TestClient_CreateAdminOperation(t *testing.T) {
 		adminOp, err := env.client.CreateAdminOperation(context.Background(), wallet.WalletId, input)
 		require.NoError(t, err)
 		require.NotNil(t, adminOp)
-		assert.Equal(t, apiClient.WalletUpgradeOutcomePending, adminOp.Outcome)
+		assert.Equal(t, apiClient.WalletActionOutcomePending, adminOp.Outcome)
 		assert.Equal(t, "setSignerAllowed", adminOp.Capability)
 		assert.Equal(t, arguments["signer"], adminOp.Arguments["signer"])
 
 		settled, err := env.client.AwaitAdminOperation(context.Background(), wallet.WalletId, adminOp.AdminOperationId,
 			10*time.Millisecond, 5*time.Second)
 		require.NoError(t, err)
-		assert.Equal(t, apiClient.WalletUpgradeOutcomeSucceeded, settled.Outcome)
+		assert.Equal(t, apiClient.WalletActionOutcomeSucceeded, settled.Outcome)
 	})
 
 	t.Run("CapabilityNotPublished", func(t *testing.T) {
@@ -192,7 +192,7 @@ func TestClient_SubmitAdminOperation(t *testing.T) {
 			})
 		require.NoError(t, err)
 		require.NotNil(t, adminOp)
-		assert.Equal(t, apiClient.WalletUpgradeOutcomeSucceeded, adminOp.Outcome)
+		assert.Equal(t, apiClient.WalletActionOutcomeSucceeded, adminOp.Outcome)
 		assert.Equal(t, "setSignerAllowed", adminOp.Capability)
 	})
 
@@ -291,6 +291,6 @@ func TestClient_SubmitAdminOperation_Behaviour(t *testing.T) {
 		settled, err := env.client.AwaitAdminOperation(ctx, wallet.WalletId, adminOp.AdminOperationId,
 			10*time.Millisecond, 5*time.Second)
 		require.NoError(t, err)
-		assert.Equal(t, apiClient.WalletUpgradeOutcomeSucceeded, settled.Outcome)
+		assert.Equal(t, apiClient.WalletActionOutcomeSucceeded, settled.Outcome)
 	})
 }

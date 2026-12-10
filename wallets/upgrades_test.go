@@ -22,19 +22,24 @@ func TestClient_CreateUpgrade(t *testing.T) {
 		wallet := env.createWallet(t)
 
 		input := env.buildUpgradeInput(t, wallet, "2025.09.0", "0x9fe46736679d2d9a65f0992f2272de9f3c7fa6e0", 102, 101)
-		upgrade, err := env.client.CreateUpgrade(context.Background(), wallet.WalletId, input)
+		accepted, err := env.client.CreateUpgrade(context.Background(), wallet.WalletId, input)
 		require.NoError(t, err)
-		require.NotNil(t, upgrade)
-		assert.Equal(t, apiClient.WalletUpgradeOutcomePending, upgrade.Outcome)
-		assert.Equal(t, "2025.09.0", upgrade.ToVersion)
-		require.NotNil(t, upgrade.FromVersion)
-		assert.Equal(t, "2025.06.0", *upgrade.FromVersion)
-		assert.Equal(t, apiClient.WalletVersionChangeSourceCRECUpgrade, upgrade.Source)
+		require.NotNil(t, accepted)
+		assert.Equal(t, wallet.WalletId, accepted.WalletId)
+		assert.Equal(t, apiClient.WalletStatusUpgrading, accepted.Status)
+		assert.NotEqual(t, uuid.Nil, accepted.UpgradeId)
 
-		settled, err := env.client.AwaitUpgrade(context.Background(), wallet.WalletId, upgrade.UpgradeId,
+		pending, err := env.client.GetUpgrade(context.Background(), wallet.WalletId, accepted.UpgradeId)
+		require.NoError(t, err)
+		assert.Equal(t, "2025.09.0", pending.ToVersion)
+		require.NotNil(t, pending.FromVersion)
+		assert.Equal(t, "2025.06.0", *pending.FromVersion)
+		assert.Equal(t, apiClient.WalletVersionChangeSourceCRECUpgrade, pending.Source)
+
+		settled, err := env.client.AwaitUpgrade(context.Background(), wallet.WalletId, accepted.UpgradeId,
 			10*time.Millisecond, 5*time.Second)
 		require.NoError(t, err)
-		assert.Equal(t, apiClient.WalletUpgradeOutcomeSucceeded, settled.Outcome)
+		assert.Equal(t, apiClient.WalletActionOutcomeSucceeded, settled.Outcome)
 
 		// The wallet is recorded on the target version.
 		after, err := env.client.Get(context.Background(), wallet.WalletId)
@@ -231,7 +236,7 @@ func TestClient_ResolveUpgradeTarget_And_UpgradeWallet(t *testing.T) {
 		})
 		require.NoError(t, err)
 		require.NotNil(t, upgrade)
-		assert.Equal(t, apiClient.WalletUpgradeOutcomeSucceeded, upgrade.Outcome)
+		assert.Equal(t, apiClient.WalletActionOutcomeSucceeded, upgrade.Outcome)
 
 		after, err := env.client.Get(ctx, wallet.WalletId)
 		require.NoError(t, err)
@@ -308,7 +313,7 @@ func TestClient_UpgradeWallet_Behaviour(t *testing.T) {
 
 		settled, err := env.client.AwaitUpgrade(ctx, wallet.WalletId, upgrade.UpgradeId, 10*time.Millisecond, 5*time.Second)
 		require.NoError(t, err)
-		assert.Equal(t, apiClient.WalletUpgradeOutcomeSucceeded, settled.Outcome)
+		assert.Equal(t, apiClient.WalletActionOutcomeSucceeded, settled.Outcome)
 	})
 
 	t.Run("RejectsBeforeSigning", func(t *testing.T) {

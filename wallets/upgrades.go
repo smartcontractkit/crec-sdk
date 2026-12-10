@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"net/http"
 
-	"github.com/ethereum/go-ethereum/common"
 	"github.com/google/uuid"
 
 	apiClient "github.com/smartcontractkit/crec-api-go/client"
@@ -18,18 +17,17 @@ import (
 // operations, which share the same submission shape.
 var (
 	// Validation errors
-	ErrVersionRequired               = errors.New("implementation version is required")
-	ErrTargetVersionRequired         = errors.New("target version is required")
-	ErrImplementationAddressRequired = errors.New("implementation address is required")
-	ErrInvalidImplementationAddress  = errors.New("implementation address must be a valid hex address")
-	ErrUpgradeIDRequired             = errors.New("upgrade ID is required")
-	ErrAuthorizationDeadline         = errors.New("authorization deadline must be positive")
-	ErrAuthorizationSignature        = errors.New("authorization signature is required")
-	ErrOperationSignatureRequired    = errors.New("the relayed operation must be signed")
-	ErrOperationDeadlineRequired     = errors.New("operation deadline must be positive")
-	ErrOperationDeadlineMismatch     = errors.New("operation deadline must equal the authorization deadline")
-	ErrOperationIDCollision          = errors.New("authorization wallet_operation_id must differ from the operation's")
-	ErrSingleTransactionRequired     = errors.New("the relayed operation carries exactly one transaction")
+	ErrVersionRequired              = errors.New("implementation version is required")
+	ErrTargetVersionRequired        = errors.New("target version is required")
+	ErrInvalidImplementationAddress = errors.New("implementation address must be a valid hex address")
+	ErrUpgradeIDRequired            = errors.New("upgrade ID is required")
+	ErrAuthorizationDeadline        = errors.New("authorization deadline must be positive")
+	ErrAuthorizationSignature       = errors.New("authorization signature is required")
+	ErrOperationSignatureRequired   = errors.New("the relayed operation must be signed")
+	ErrOperationDeadlineRequired    = errors.New("operation deadline must be positive")
+	ErrOperationDeadlineMismatch    = errors.New("operation deadline must equal the authorization deadline")
+	ErrOperationIDCollision         = errors.New("authorization wallet_operation_id must differ from the operation's")
+	ErrSingleTransactionRequired    = errors.New("the relayed operation carries exactly one transaction")
 
 	// API operation errors
 	ErrCreateUpgrade = errors.New("failed to create wallet upgrade")
@@ -41,17 +39,16 @@ var (
 // wallet upgrade. Build it with the transact/eip712 and transact/adminop
 // helpers, or with [Client.UpgradeWallet] which composes them.
 //   - TargetVersion: The published version label the wallet upgrades to.
-//   - ImplementationAddress: The catalog's address for the target version on
-//     the wallet's network. It is what the authorization commits to.
 //   - Authorization: The owner's signature over the pinned upgrade EIP-712
-//     struct (see eip712.UpgradeAuthorizationType).
+//     struct (see eip712.UpgradeAuthorizationType). The implementation address
+//     it commits to travels only in the packed calldata; the server checks it
+//     against the catalog's address for TargetVersion.
 //   - Operation: The relaying operation: exactly one zero-value self-call on
 //     the wallet whose calldata is the packed upgradeToWithAuthorization call.
 type CreateUpgradeInput struct {
-	TargetVersion         string
-	ImplementationAddress string
-	Authorization         apiClient.AdminAuthorization
-	Operation             apiClient.SignedAdminOperation
+	TargetVersion string
+	Authorization apiClient.AdminAuthorization
+	Operation     apiClient.SignedAdminOperation
 }
 
 // validateRelayConstraints checks the submission-shape rules courier enforces:
@@ -85,21 +82,22 @@ func validateRelayConstraints(
 	return nil
 }
 
-// CreateUpgrade submits a client-signed wallet upgrade. The upgrade settles
-// asynchronously: poll with [Client.GetUpgrade] or wait with
-// [Client.AwaitUpgrade] until its outcome leaves pending.
+// CreateUpgrade submits a client-signed wallet upgrade by moving the wallet to
+// the upgrading status. The upgrade settles asynchronously: poll with
+// [Client.GetUpgrade] or wait with [Client.AwaitUpgrade], using the returned
+// UpgradeId, until its outcome leaves pending.
 //
 // Parameters:
 //   - ctx: The context for the request.
 //   - walletID: The UUID of the wallet to upgrade.
 //   - input: The upgrade parameters.
 //
-// Returns the created upgrade (outcome pending) or an error.
+// Returns the wallet, now upgrading, with the UpgradeId to follow, or an error.
 func (c *Client) CreateUpgrade(
 	ctx context.Context,
 	walletID uuid.UUID,
 	input CreateUpgradeInput,
-) (*apiClient.WalletUpgrade, error) {
+) (*apiClient.WalletUpgradeAccepted, error) {
 	c.logger.Debug("Creating wallet upgrade",
 		"wallet_id", walletID.String(),
 		"target_version", input.TargetVersion)
@@ -110,24 +108,21 @@ func (c *Client) CreateUpgrade(
 	if input.TargetVersion == "" {
 		return nil, ErrTargetVersionRequired
 	}
-	if input.ImplementationAddress == "" {
-		return nil, ErrImplementationAddressRequired
-	}
-	if !common.IsHexAddress(input.ImplementationAddress) {
-		return nil, ErrInvalidImplementationAddress
-	}
 	if err := validateRelayConstraints(input.Authorization, input.Operation); err != nil {
 		return nil, err
 	}
 
-	req := apiClient.CreateWalletUpgrade{
-		TargetVersion:         input.TargetVersion,
-		ImplementationAddress: input.ImplementationAddress,
-		Authorization:         input.Authorization,
-		Operation:             input.Operation,
+	var req apiClient.PatchWallet
+	if err := req.FromUpgradeWallet(apiClient.UpgradeWallet{
+		Status:        apiClient.UpgradeWalletStatusUpgrading,
+		TargetVersion: input.TargetVersion,
+		Authorization: input.Authorization,
+		Operation:     input.Operation,
+	}); err != nil {
+		return nil, fmt.Errorf("%w: %w", ErrCreateUpgrade, err)
 	}
 
-	resp, err := c.apiClient.CreateWalletUpgradeWithResponse(ctx, walletID, req)
+	resp, err := c.apiClient.UpdateWalletWithResponse(ctx, walletID, req)
 	if err != nil {
 		c.logger.Error("Failed to create wallet upgrade", "error", err)
 		return nil, fmt.Errorf("%w: %w", ErrCreateUpgrade, err)
@@ -145,7 +140,7 @@ func (c *Client) CreateUpgrade(
 		c.logger.Info("Wallet upgrade submitted",
 			"wallet_id", walletID.String(),
 			"upgrade_id", resp.JSON202.UpgradeId.String(),
-			"target_version", resp.JSON202.ToVersion)
+			"target_version", input.TargetVersion)
 		return resp.JSON202, nil
 	case http.StatusNotFound:
 		c.logger.Warn(
@@ -177,7 +172,7 @@ func (c *Client) CreateUpgrade(
 //   - Offset: Number of upgrades to skip for pagination (default: 0).
 type ListUpgradesInput struct {
 	Source  *apiClient.WalletVersionChangeSource
-	Outcome *apiClient.WalletUpgradeOutcome
+	Outcome *apiClient.WalletActionOutcome
 	Limit   *int
 	Offset  *int64
 }
