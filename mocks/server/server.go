@@ -849,14 +849,14 @@ func (s *MockServer) UpdateWallet(w http.ResponseWriter, r *http.Request, wallet
 	var probe struct {
 		Status string `json:"status"`
 	}
-	if err := json.Unmarshal(raw, &probe); err != nil {
+	if err = json.Unmarshal(raw, &probe); err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
 	if probe.Status == string(stdserver.UpgradeWalletStatusUpgrading) {
-		upgrade, err := body.AsUpgradeWallet()
-		if err != nil {
-			http.Error(w, err.Error(), http.StatusBadRequest)
+		upgrade, asErr := body.AsUpgradeWallet()
+		if asErr != nil {
+			http.Error(w, asErr.Error(), http.StatusBadRequest)
 			return
 		}
 		s.upgradeWallet(w, walletID, upgrade)
@@ -1207,7 +1207,7 @@ func (s *MockServer) upgradeWallet(w http.ResponseWriter, walletID openapiTypes.
 	w.WriteHeader(http.StatusAccepted)
 	_ = json.NewEncoder(w).Encode(struct {
 		stdserver.Wallet
-		UpgradeId openapiTypes.UUID `json:"upgrade_id"`
+		UpgradeID openapiTypes.UUID `json:"upgrade_id"`
 	}{wallet, upgrade.UpgradeId})
 }
 
