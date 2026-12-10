@@ -308,10 +308,14 @@ func TestClient_UpgradeWallet_Behaviour(t *testing.T) {
 			PollTimeout:  time.Millisecond,
 		})
 		require.ErrorIs(t, err, ErrAwaitTimeout)
-		require.NotNil(t, upgrade)
-		require.NotEqual(t, uuid.Nil, upgrade.UpgradeId)
+		assert.Nil(t, upgrade)
+		var notSettled *UpgradeNotSettledError
+		require.ErrorAs(t, err, &notSettled)
+		require.NotNil(t, notSettled.Accepted)
+		require.NotEqual(t, uuid.Nil, notSettled.Accepted.UpgradeId)
+		assert.Equal(t, apiClient.WalletStatusUpgrading, notSettled.Accepted.Status)
 
-		settled, err := env.client.AwaitUpgrade(ctx, wallet.WalletId, upgrade.UpgradeId, 10*time.Millisecond, 5*time.Second)
+		settled, err := env.client.AwaitUpgrade(ctx, wallet.WalletId, notSettled.Accepted.UpgradeId, 10*time.Millisecond, 5*time.Second)
 		require.NoError(t, err)
 		assert.Equal(t, apiClient.WalletActionOutcomeSucceeded, settled.Outcome)
 	})

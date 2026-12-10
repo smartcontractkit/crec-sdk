@@ -51,6 +51,22 @@ var (
 		apierror.ErrWalletUpgradeTypeMismatch)
 )
 
+// UpgradeNotSettledError is returned by [Client.UpgradeWallet] when the
+// upgrade was accepted but polling failed or timed out before a terminal
+// outcome. Accepted is the API's accepted-upgrade response; follow it with
+// [Client.AwaitUpgrade] using Accepted.UpgradeId. It unwraps to the polling
+// error, so errors.Is(err, ErrAwaitTimeout) still matches.
+type UpgradeNotSettledError struct {
+	Accepted *apiClient.WalletUpgradeAccepted
+	Err      error
+}
+
+func (e *UpgradeNotSettledError) Error() string {
+	return fmt.Sprintf("upgrade %s accepted but not settled: %v", e.Accepted.UpgradeId, e.Err)
+}
+
+func (e *UpgradeNotSettledError) Unwrap() error { return e.Err }
+
 // UpgradeTarget is the resolved, inspectable fact an upgrade commits to: the
 // version label beside the implementation address the owner signs. Build it
 // with [Client.ResolveUpgradeTarget], inspect it, then pass it to
@@ -157,8 +173,8 @@ type AdminOptions struct {
 // outcome is terminal. On a failed or expired outcome it returns the upgrade
 // alongside [ErrUpgradeFailed] (with the verbatim revert reason) or
 // [ErrUpgradeExpired]. If polling fails or times out after submission, it
-// returns a nil upgrade and an error naming the submitted upgrade ID; resume
-// with [Client.AwaitUpgrade].
+// returns a nil upgrade and an [*UpgradeNotSettledError] carrying the accepted
+// upgrade; resume with [Client.AwaitUpgrade].
 //
 // Parameters:
 //   - ctx: The context for the request.
@@ -219,11 +235,9 @@ func (c *Client) UpgradeWallet(
 
 	awaited, err := c.AwaitUpgrade(ctx, walletID, accepted.UpgradeId, opts.PollInterval, opts.PollTimeout)
 	if awaited == nil {
-		// The upgrade exists server-side; keep its ID with the caller so they
-		// can resume with AwaitUpgrade.
-		// TODO(human): decide how the caller gets accepted.UpgradeId back when
-		// polling fails or times out. err wraps ErrAwaitTimeout on timeout.
-		return nil, fmt.Errorf("awaiting upgrade %s: %w", accepted.UpgradeId, err)
+		// The upgrade exists server-side; hand the caller what the API
+		// returned so they can resume with AwaitUpgrade.
+		return nil, &UpgradeNotSettledError{Accepted: accepted, Err: err}
 	}
 	return awaited, err
 }
