@@ -82,22 +82,22 @@ func validateRelayConstraints(
 	return nil
 }
 
-// CreateUpgrade submits a client-signed wallet upgrade by moving the wallet to
-// the upgrading status. The upgrade settles asynchronously: poll with
-// [Client.GetUpgrade] or wait with [Client.AwaitUpgrade], using the returned
-// UpgradeId, until its outcome leaves pending.
+// CreateUpgrade submits a client-signed wallet upgrade. On acceptance the
+// wallet moves to the upgrading status and the upgrade settles asynchronously:
+// poll with [Client.GetUpgrade] or wait with [Client.AwaitUpgrade], using the
+// returned UpgradeId, until its outcome leaves pending.
 //
 // Parameters:
 //   - ctx: The context for the request.
 //   - walletID: The UUID of the wallet to upgrade.
 //   - input: The upgrade parameters.
 //
-// Returns the wallet, now upgrading, with the UpgradeId to follow, or an error.
+// Returns the accepted upgrade, with a pending outcome, or an error.
 func (c *Client) CreateUpgrade(
 	ctx context.Context,
 	walletID uuid.UUID,
 	input CreateUpgradeInput,
-) (*apiClient.WalletUpgradeAccepted, error) {
+) (*apiClient.WalletUpgrade, error) {
 	c.logger.Debug("Creating wallet upgrade",
 		"wallet_id", walletID.String(),
 		"target_version", input.TargetVersion)
@@ -112,17 +112,11 @@ func (c *Client) CreateUpgrade(
 		return nil, err
 	}
 
-	var req apiClient.PatchWallet
-	if err := req.FromUpgradeWallet(apiClient.UpgradeWallet{
-		Status:        apiClient.UpgradeWalletStatusUpgrading,
+	resp, err := c.apiClient.CreateWalletUpgradeWithResponse(ctx, walletID, apiClient.CreateWalletUpgrade{
 		TargetVersion: input.TargetVersion,
 		Authorization: input.Authorization,
 		Operation:     input.Operation,
-	}); err != nil {
-		return nil, fmt.Errorf("%w: %w", ErrCreateUpgrade, err)
-	}
-
-	resp, err := c.apiClient.UpdateWalletWithResponse(ctx, walletID, req)
+	})
 	if err != nil {
 		c.logger.Error("Failed to create wallet upgrade", "error", err)
 		return nil, fmt.Errorf("%w: %w", ErrCreateUpgrade, err)

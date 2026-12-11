@@ -79,27 +79,13 @@ func (m *mockTestClient) createWallet(t *testing.T, chainSelector string) *apiCl
 	return wallet.JSON201
 }
 
-// submitUpgrade sends an upgrade through PATCH /wallets/{id}, the only
-// upgrade entry point.
-func (m *mockTestClient) submitUpgrade(
-	ctx context.Context,
-	walletID uuid.UUID,
-	req apiClient.UpgradeWallet,
-) (*apiClient.UpdateWalletResponse, error) {
-	var body apiClient.PatchWallet
-	if err := body.FromUpgradeWallet(req); err != nil {
-		return nil, err
-	}
-	return m.client.UpdateWalletWithResponse(ctx, walletID, body)
-}
-
 // buildUpgradeSubmission signs and packs a valid upgrade request body.
 func (m *mockTestClient) buildUpgradeSubmission(
 	t *testing.T,
 	wallet *apiClient.Wallet,
 	targetVersion, implementationAddress string,
 	authOpID, operationOpID int64,
-) apiClient.UpgradeWallet {
+) apiClient.CreateWalletUpgrade {
 	t.Helper()
 	ctx := context.Background()
 	deadline := big.NewInt(time.Now().Unix() + 3600)
@@ -136,8 +122,7 @@ func (m *mockTestClient) buildUpgradeSubmission(
 	}
 	opSigHex := "0x" + common.Bytes2Hex(opSig)
 
-	return apiClient.UpgradeWallet{
-		Status:        apiClient.UpgradeWalletStatusUpgrading,
+	return apiClient.CreateWalletUpgrade{
 		TargetVersion: targetVersion,
 		Authorization: apiClient.AdminAuthorization{
 			WalletOperationId: auth.OpID.String(),
@@ -323,18 +308,22 @@ func TestMockServer_WalletVersions_Upgrades_AdminOperations(t *testing.T) {
 
 	// Upgrade: signed, packed and accepted in flight, then settles asynchronously
 	upgradeReq := m.buildUpgradeSubmission(t, wallet, mockNextWalletTypeVersion, mockNextImplementationAddress, 2, 1)
-	upgrade, err := m.submitUpgrade(ctx, walletID, upgradeReq)
+	upgrade, err := m.client.CreateWalletUpgradeWithResponse(ctx, walletID, upgradeReq)
 	if err != nil {
-		t.Fatalf("submitUpgrade: %v", err)
+		t.Fatalf("CreateWalletUpgrade: %v", err)
 	}
 	if upgrade.StatusCode() != http.StatusAccepted || upgrade.JSON202 == nil {
 		t.Fatalf("unexpected upgrade creation response: %d body %s", upgrade.StatusCode(), string(upgrade.Body))
 	}
-	if upgrade.JSON202.Status != apiClient.WalletStatusUpgrading {
-		t.Fatalf("wallet should be upgrading, got %q", upgrade.JSON202.Status)
+	if upgrade.JSON202.Outcome != apiClient.WalletActionOutcomePending {
+		t.Fatalf("upgrade should start pending, got %q", upgrade.JSON202.Outcome)
 	}
-	if want := "/wallets/" + walletID.String() + "/upgrades/" + upgrade.JSON202.UpgradeId.String(); upgrade.HTTPResponse.Header.Get("Location") != want {
-		t.Fatalf("unexpected Location header: %q", upgrade.HTTPResponse.Header.Get("Location"))
+	upgrading, err := m.client.GetWalletWithResponse(ctx, walletID)
+	if err != nil || upgrading.JSON200 == nil {
+		t.Fatalf("GetWallet: %v", err)
+	}
+	if upgrading.JSON200.Status != apiClient.WalletStatusUpgrading {
+		t.Fatalf("wallet should be upgrading, got %q", upgrading.JSON200.Status)
 	}
 	pending, err := m.client.GetWalletUpgradeWithResponse(ctx, walletID, upgrade.JSON202.UpgradeId)
 	if err != nil || pending.JSON200 == nil {
@@ -345,10 +334,10 @@ func TestMockServer_WalletVersions_Upgrades_AdminOperations(t *testing.T) {
 	}
 
 	// A second upgrade while one is in flight conflicts
-	racing, err := m.submitUpgrade(ctx, walletID,
+	racing, err := m.client.CreateWalletUpgradeWithResponse(ctx, walletID,
 		m.buildUpgradeSubmission(t, wallet, mockNextWalletTypeVersion, mockNextImplementationAddress, 4, 3))
 	if err != nil {
-		t.Fatalf("submitUpgrade racing: %v", err)
+		t.Fatalf("CreateWalletUpgrade racing: %v", err)
 	}
 	if racing.StatusCode() != http.StatusConflict || racing.JSON409 == nil ||
 		racing.JSON409.Code == nil || *racing.JSON409.Code != apiClient.ApplicationErrorCodeWalletUpgradeInProgress {
@@ -435,19 +424,19 @@ func TestMockServer_UpgradeRejections(t *testing.T) {
 
 	cases := []struct {
 		name       string
-		mutate     func(req *apiClient.UpgradeWallet)
+		mutate     func(req *apiClient.CreateWalletUpgrade)
 		wantStatus int
 		wantCode   apiClient.ApplicationErrorCode
 	}{
 		{
 			name:       "UnknownTargetVersion",
-			mutate:     func(req *apiClient.UpgradeWallet) { req.TargetVersion = "2999.01.0" },
+			mutate:     func(req *apiClient.CreateWalletUpgrade) { req.TargetVersion = "2999.01.0" },
 			wantStatus: http.StatusNotFound,
 			wantCode:   apiClient.ApplicationErrorCodeWalletTypeVersionNotFound,
 		},
 		{
 			name: "TargetAlreadyRecorded",
-			mutate: func(req *apiClient.UpgradeWallet) {
+			mutate: func(req *apiClient.CreateWalletUpgrade) {
 				req.TargetVersion = mockDefaultWalletTypeVersion
 			},
 			wantStatus: http.StatusConflict,
@@ -455,7 +444,7 @@ func TestMockServer_UpgradeRejections(t *testing.T) {
 		},
 		{
 			name: "PayloadMismatchCalldata",
-			mutate: func(req *apiClient.UpgradeWallet) {
+			mutate: func(req *apiClient.CreateWalletUpgrade) {
 				req.Operation.Transactions[0].Data = "0xdeadbeef"
 			},
 			wantStatus: http.StatusBadRequest,
@@ -463,7 +452,7 @@ func TestMockServer_UpgradeRejections(t *testing.T) {
 		},
 		{
 			name: "TwoTransactions",
-			mutate: func(req *apiClient.UpgradeWallet) {
+			mutate: func(req *apiClient.CreateWalletUpgrade) {
 				req.Operation.Transactions = append(req.Operation.Transactions, req.Operation.Transactions[0])
 			},
 			wantStatus: http.StatusBadRequest,
@@ -471,7 +460,7 @@ func TestMockServer_UpgradeRejections(t *testing.T) {
 		},
 		{
 			name: "CollidingOperationIDs",
-			mutate: func(req *apiClient.UpgradeWallet) {
+			mutate: func(req *apiClient.CreateWalletUpgrade) {
 				req.Authorization.WalletOperationId = req.Operation.WalletOperationId
 			},
 			wantStatus: http.StatusBadRequest,
@@ -484,9 +473,9 @@ func TestMockServer_UpgradeRejections(t *testing.T) {
 			req := m.buildUpgradeSubmission(t, wallet, mockNextWalletTypeVersion, mockNextImplementationAddress,
 				time.Now().UnixNano()+100, time.Now().UnixNano()+200)
 			tc.mutate(&req)
-			resp, err := m.submitUpgrade(ctx, walletID, req)
+			resp, err := m.client.CreateWalletUpgradeWithResponse(ctx, walletID, req)
 			if err != nil {
-				t.Fatalf("submitUpgrade: %v", err)
+				t.Fatalf("CreateWalletUpgrade: %v", err)
 			}
 			if resp.StatusCode() != tc.wantStatus {
 				t.Fatalf("expected %d, got %d: %s", tc.wantStatus, resp.StatusCode(), string(resp.Body))
@@ -512,9 +501,9 @@ func TestMockServer_UpgradeRejections(t *testing.T) {
 		// Signed and packed for an address the catalog does not publish.
 		req := m.buildUpgradeSubmission(t, wallet, mockNextWalletTypeVersion,
 			"0x0000000000000000000000000000000000000bad", 1004, 1003)
-		resp, err := m.submitUpgrade(ctx, walletID, req)
+		resp, err := m.client.CreateWalletUpgradeWithResponse(ctx, walletID, req)
 		if err != nil {
-			t.Fatalf("submitUpgrade: %v", err)
+			t.Fatalf("CreateWalletUpgrade: %v", err)
 		}
 		if resp.StatusCode() != http.StatusBadRequest || resp.JSON400 == nil ||
 			resp.JSON400.Code == nil || *resp.JSON400.Code != apiClient.ApplicationErrorCodeWalletUpgradePayloadMismatch {
@@ -524,9 +513,9 @@ func TestMockServer_UpgradeRejections(t *testing.T) {
 
 	t.Run("WalletNotFound", func(t *testing.T) {
 		req := m.buildUpgradeSubmission(t, wallet, mockNextWalletTypeVersion, mockNextImplementationAddress, 1002, 1001)
-		resp, err := m.submitUpgrade(ctx, uuid.New(), req)
+		resp, err := m.client.CreateWalletUpgradeWithResponse(ctx, uuid.New(), req)
 		if err != nil {
-			t.Fatalf("submitUpgrade: %v", err)
+			t.Fatalf("CreateWalletUpgrade: %v", err)
 		}
 		if resp.StatusCode() != http.StatusNotFound || resp.JSON404 == nil ||
 			resp.JSON404.Code == nil || *resp.JSON404.Code != apiClient.ApplicationErrorCodeWalletNotFound {
@@ -558,9 +547,9 @@ func TestMockServer_AdminOperationRejections(t *testing.T) {
 
 	// Upgrade it to the version that publishes capabilities.
 	upgradeReq := m.buildUpgradeSubmission(t, wallet, mockNextWalletTypeVersion, mockNextImplementationAddress, 12, 11)
-	upgrade, err := m.submitUpgrade(ctx, walletID, upgradeReq)
+	upgrade, err := m.client.CreateWalletUpgradeWithResponse(ctx, walletID, upgradeReq)
 	if err != nil {
-		t.Fatalf("submitUpgrade: %v", err)
+		t.Fatalf("CreateWalletUpgrade: %v", err)
 	}
 	if upgrade.StatusCode() != http.StatusAccepted {
 		t.Fatalf("upgrade rejected: %s", string(upgrade.Body))

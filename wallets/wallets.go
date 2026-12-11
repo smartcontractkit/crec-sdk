@@ -367,12 +367,7 @@ func (c *Client) Update(ctx context.Context, walletID uuid.UUID, input UpdateInp
 		return fmt.Errorf("%w: cannot exceed %d characters", ErrNameTooLong, MaxWalletNameLength)
 	}
 
-	var updateWalletReq apiClient.PatchWallet
-	if err := updateWalletReq.FromUpdateWallet(apiClient.UpdateWallet{Name: &input.Name}); err != nil {
-		return fmt.Errorf("%w: %w", ErrUpdateWallet, err)
-	}
-
-	resp, err := c.apiClient.UpdateWalletWithResponse(ctx, walletID, updateWalletReq)
+	resp, err := c.apiClient.UpdateWalletWithResponse(ctx, walletID, apiClient.UpdateWallet{Name: &input.Name})
 	if err != nil {
 		c.logger.Error("Failed to update wallet", "error", err)
 		return fmt.Errorf("%w: %w", ErrUpdateWallet, err)
@@ -419,12 +414,7 @@ func (c *Client) Archive(ctx context.Context, walletID uuid.UUID) error {
 	}
 
 	archiveStatus := apiClient.UpdateWalletStatusArchived
-	var archiveReq apiClient.PatchWallet
-	if err := archiveReq.FromUpdateWallet(apiClient.UpdateWallet{Status: &archiveStatus}); err != nil {
-		return fmt.Errorf("%w: %w", ErrArchiveWallet, err)
-	}
-
-	resp, err := c.apiClient.UpdateWalletWithResponse(ctx, walletID, archiveReq)
+	resp, err := c.apiClient.UpdateWalletWithResponse(ctx, walletID, apiClient.UpdateWallet{Status: &archiveStatus})
 	if err != nil {
 		c.logger.Error("Failed to archive wallet", "error", err)
 		return fmt.Errorf("%w: %w", ErrArchiveWallet, err)

@@ -463,8 +463,8 @@ github.com/smartcontractkit/chainlink-common v0.10.0 h1:d90b9UPJecrIryzhl43F1oQw
 github.com/smartcontractkit/chainlink-common v0.10.0/go.mod h1:13YN2kb3Vqpw2S7d4IwhX/578WPGC0JHN5JrOnAEsOc=
 github.com/smartcontractkit/chainlink-protos/cre/go v0.0.0-20260210221717-2546aed27ebe h1:Vc4zoSc/j6/FdCQ7vcyHTTB7kzHI2f+lHCHqFuiCcJQ=
 github.com/smartcontractkit/chainlink-protos/cre/go v0.0.0-20260210221717-2546aed27ebe/go.mod h1:Jqt53s27Tr0jDl8mdBXg1xhu6F8Fci8JOuq43tgHOM8=
-github.com/smartcontractkit/crec-api-go v0.9.3-0.20261210201817-775d20d3d2a4 h1:49BuR3R6BfvRBdamqqVkrwV8tYBp+ZnkV4vBeq1vJSk=
-github.com/smartcontractkit/crec-api-go v0.9.3-0.20261210201817-775d20d3d2a4/go.mod h1:x1ck7Cdy8C8qjq4B2RZPnRMNURTgj0wmIXkP2q4OQ+8=
+github.com/smartcontractkit/crec-api-go v0.9.3-0.20261211115510-2571ec47f26e h1:RUQi8n8w8oA6BX7pOuwBFPTq3ZxN3iIpL6M6qUrDiZM=
+github.com/smartcontractkit/crec-api-go v0.9.3-0.20261211115510-2571ec47f26e/go.mod h1:x1ck7Cdy8C8qjq4B2RZPnRMNURTgj0wmIXkP2q4OQ+8=
 github.com/smartcontractkit/libocr v0.0.0-20250912173940-f3ab0246e23d h1:LokA9PoCNb8mm8mDT52c3RECPMRsGz1eCQORq+J3n74=
 github.com/smartcontractkit/libocr v0.0.0-20250912173940-f3ab0246e23d/go.mod h1:Acy3BTBxou83ooMESLO90s8PKSu7RvLCzwSTbxxfOK0=
 github.com/sourcegraph/conc v0.3.0 h1:OQTbbt6P72L20UqAkXXuLOj79LfEanQ+YQFNpLA9ySo=

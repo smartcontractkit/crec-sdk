@@ -833,37 +833,10 @@ func (s *MockServer) GetWallet(w http.ResponseWriter, r *http.Request, walletID 
 	http.Error(w, "wallet not found", http.StatusNotFound)
 }
 
-// UpdateWallet serves PATCH /wallets/{id}: an UpgradeWallet body (status
-// upgrading) submits an upgrade, any other body edits or archives the wallet.
+// UpdateWallet serves PATCH /wallets/{id}: edits or archives the wallet.
 func (s *MockServer) UpdateWallet(w http.ResponseWriter, r *http.Request, walletID openapiTypes.UUID) {
-	var body stdserver.PatchWallet
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
-		return
-	}
-	raw, err := body.MarshalJSON()
-	if err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
-		return
-	}
-	var probe struct {
-		Status string `json:"status"`
-	}
-	if err = json.Unmarshal(raw, &probe); err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
-		return
-	}
-	if probe.Status == string(stdserver.UpgradeWalletStatusUpgrading) {
-		upgrade, asErr := body.AsUpgradeWallet()
-		if asErr != nil {
-			http.Error(w, asErr.Error(), http.StatusBadRequest)
-			return
-		}
-		s.upgradeWallet(w, walletID, upgrade)
-		return
-	}
-	request, err := body.AsUpdateWallet()
-	if err != nil {
+	var request stdserver.UpdateWallet
+	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
@@ -1073,13 +1046,13 @@ func isZeroValue(value string) bool {
 // and it does not verify signatures. Independent coverage comes from
 // TestPackUpgradeMatchesReferenceABI and the contract vectors in
 // TestAdminAuthorizationContractVectors.
-func (s *MockServer) admitWalletUpgrade(walletID openapiTypes.UUID, request stdserver.UpgradeWallet) (stdserver.WalletUpgrade, stdserver.Wallet, func(http.ResponseWriter)) {
+func (s *MockServer) admitWalletUpgrade(walletID openapiTypes.UUID, request stdserver.CreateWalletUpgrade) (stdserver.WalletUpgrade, func(http.ResponseWriter)) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
 	walletIdx := s.findWalletIdx(walletID)
 	if walletIdx == -1 {
-		return stdserver.WalletUpgrade{}, stdserver.Wallet{}, func(w http.ResponseWriter) {
+		return stdserver.WalletUpgrade{}, func(w http.ResponseWriter) {
 			writeApplicationError(w, http.StatusNotFound, stdserver.NOTFOUND,
 				stdserver.ApplicationErrorCodeWalletNotFound, "wallet not found")
 		}
@@ -1088,17 +1061,17 @@ func (s *MockServer) admitWalletUpgrade(walletID openapiTypes.UUID, request stds
 
 	switch {
 	case wallet.Status == stdserver.WalletStatusArchived:
-		return stdserver.WalletUpgrade{}, stdserver.Wallet{}, func(w http.ResponseWriter) {
+		return stdserver.WalletUpgrade{}, func(w http.ResponseWriter) {
 			writeApplicationError(w, http.StatusConflict, stdserver.CONFLICT,
 				stdserver.ApplicationErrorCodeWalletAlreadyArchived, "wallet is archived")
 		}
 	case wallet.Status == stdserver.WalletStatusUpgrading || s.hasPendingUpgrade(walletID):
-		return stdserver.WalletUpgrade{}, stdserver.Wallet{}, func(w http.ResponseWriter) {
+		return stdserver.WalletUpgrade{}, func(w http.ResponseWriter) {
 			writeApplicationError(w, http.StatusConflict, stdserver.CONFLICT,
 				stdserver.ApplicationErrorCodeWalletUpgradeInProgress, "an upgrade of the wallet is in flight")
 		}
 	case s.hasPendingAdminOperation(walletID):
-		return stdserver.WalletUpgrade{}, stdserver.Wallet{}, func(w http.ResponseWriter) {
+		return stdserver.WalletUpgrade{}, func(w http.ResponseWriter) {
 			// Courier rejects this with an uncoded 409: the code
 			// WALLET_UPGRADE_IN_PROGRESS names only an upgrade in flight.
 			writeConflictError(w, "an administrative operation of the wallet is in flight; wait for it to resolve before upgrading")
@@ -1106,7 +1079,7 @@ func (s *MockServer) admitWalletUpgrade(walletID openapiTypes.UUID, request stds
 	}
 
 	if msg := validateRelayShape(wallet, request.Operation, request.Authorization, "upgrade"); msg != "" {
-		return stdserver.WalletUpgrade{}, stdserver.Wallet{}, func(w http.ResponseWriter) {
+		return stdserver.WalletUpgrade{}, func(w http.ResponseWriter) {
 			writeValidationError(w, msg)
 		}
 	}
@@ -1118,7 +1091,7 @@ func (s *MockServer) admitWalletUpgrade(walletID openapiTypes.UUID, request stds
 	}
 	current := s.findTypeVersion(wallet.WalletType, currentVersion)
 	if current == nil || !current.IsUpgradeable {
-		return stdserver.WalletUpgrade{}, stdserver.Wallet{}, func(w http.ResponseWriter) {
+		return stdserver.WalletUpgrade{}, func(w http.ResponseWriter) {
 			writeApplicationError(w, http.StatusConflict, stdserver.CONFLICT,
 				stdserver.ApplicationErrorCodeWalletNotUpgradeable,
 				"the wallet's recorded version cannot be upgraded through CREC")
@@ -1129,28 +1102,28 @@ func (s *MockServer) admitWalletUpgrade(walletID openapiTypes.UUID, request stds
 	// deployed on the wallet's network, different from the recorded one.
 	target := s.findTypeVersion(wallet.WalletType, request.TargetVersion)
 	if target == nil {
-		return stdserver.WalletUpgrade{}, stdserver.Wallet{}, func(w http.ResponseWriter) {
+		return stdserver.WalletUpgrade{}, func(w http.ResponseWriter) {
 			writeApplicationError(w, http.StatusNotFound, stdserver.NOTFOUND,
 				stdserver.ApplicationErrorCodeWalletTypeVersionNotFound,
 				"no version "+request.TargetVersion+" published for wallet type "+string(wallet.WalletType))
 		}
 	}
 	if target.Status == stdserver.WalletTypeVersionStatusDeprecated {
-		return stdserver.WalletUpgrade{}, stdserver.Wallet{}, func(w http.ResponseWriter) {
+		return stdserver.WalletUpgrade{}, func(w http.ResponseWriter) {
 			writeApplicationError(w, http.StatusConflict, stdserver.CONFLICT,
 				stdserver.ApplicationErrorCodeWalletTypeVersionDeprecated, "wallet type version is deprecated")
 		}
 	}
 	deployment := deploymentOn(target, wallet.ChainSelector)
 	if deployment == nil {
-		return stdserver.WalletUpgrade{}, stdserver.Wallet{}, func(w http.ResponseWriter) {
+		return stdserver.WalletUpgrade{}, func(w http.ResponseWriter) {
 			writeApplicationError(w, http.StatusConflict, stdserver.CONFLICT,
 				stdserver.ApplicationErrorCodeWalletTypeVersionNotDeployed,
 				"wallet type version is not deployed on the wallet's network")
 		}
 	}
 	if request.TargetVersion == currentVersion {
-		return stdserver.WalletUpgrade{}, stdserver.Wallet{}, func(w http.ResponseWriter) {
+		return stdserver.WalletUpgrade{}, func(w http.ResponseWriter) {
 			writeApplicationError(w, http.StatusConflict, stdserver.CONFLICT,
 				stdserver.ApplicationErrorCodeWalletUpgradeTargetAlreadyRecorded,
 				"the wallet is already recorded on the target version")
@@ -1160,7 +1133,7 @@ func (s *MockServer) admitWalletUpgrade(walletID openapiTypes.UUID, request stds
 	// the catalog's implementation address, carrying the submitted
 	// authorization, byte for byte.
 	if msg := checkUpgradeCalldata(request, deployment.ImplementationAddress); msg != "" {
-		return stdserver.WalletUpgrade{}, stdserver.Wallet{}, func(w http.ResponseWriter) {
+		return stdserver.WalletUpgrade{}, func(w http.ResponseWriter) {
 			writeApplicationError(w, http.StatusBadRequest, stdserver.VALIDATIONERROR,
 				stdserver.ApplicationErrorCodeWalletUpgradePayloadMismatch, msg)
 		}
@@ -1184,13 +1157,19 @@ func (s *MockServer) admitWalletUpgrade(walletID openapiTypes.UUID, request stds
 	}
 	s.upgrades = append(s.upgrades, upgrade)
 	s.wallets[walletIdx].Status = stdserver.WalletStatusUpgrading
-	return upgrade, s.wallets[walletIdx], nil
+	return upgrade, nil
 }
 
-// upgradeWallet serves the upgrade branch of PATCH /wallets/{id}: 202 with the
-// upgrading wallet and the upgrade_id to follow.
-func (s *MockServer) upgradeWallet(w http.ResponseWriter, walletID openapiTypes.UUID, request stdserver.UpgradeWallet) {
-	upgrade, wallet, reject := s.admitWalletUpgrade(walletID, request)
+// CreateWalletUpgrade serves POST /wallets/{id}/upgrades: 202 with the pending
+// upgrade.
+func (s *MockServer) CreateWalletUpgrade(w http.ResponseWriter, r *http.Request, walletID openapiTypes.UUID) {
+	var request stdserver.CreateWalletUpgrade
+	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+
+	upgrade, reject := s.admitWalletUpgrade(walletID, request)
 	if reject != nil {
 		reject(w)
 		return
@@ -1203,18 +1182,14 @@ func (s *MockServer) upgradeWallet(w http.ResponseWriter, walletID openapiTypes.
 	}()
 
 	w.Header().Set("Content-Type", "application/json")
-	w.Header().Set("Location", fmt.Sprintf("/wallets/%s/upgrades/%s", walletID, upgrade.UpgradeId))
 	w.WriteHeader(http.StatusAccepted)
-	_ = json.NewEncoder(w).Encode(struct {
-		stdserver.Wallet
-		UpgradeID openapiTypes.UUID `json:"upgrade_id"`
-	}{wallet, upgrade.UpgradeId})
+	_ = json.NewEncoder(w).Encode(upgrade)
 }
 
 // checkUpgradeCalldata re-packs the canonical upgradeToWithAuthorization call
 // from the submission and compares it against the operation's transaction
 // calldata, byte for byte. Returns the mismatch detail, or "".
-func checkUpgradeCalldata(request stdserver.UpgradeWallet, implementationAddress string) string {
+func checkUpgradeCalldata(request stdserver.CreateWalletUpgrade, implementationAddress string) string {
 	opID, ok := new(big.Int).SetString(request.Authorization.WalletOperationId, 10)
 	if !ok {
 		return "authorization wallet_operation_id must be a decimal integer"

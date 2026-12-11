@@ -57,7 +57,7 @@ var (
 // [Client.AwaitUpgrade] using Accepted.UpgradeId. It unwraps to the polling
 // error, so errors.Is(err, ErrAwaitTimeout) still matches.
 type UpgradeNotSettledError struct {
-	Accepted *apiClient.WalletUpgradeAccepted
+	Accepted *apiClient.WalletUpgrade
 	Err      error
 }
 

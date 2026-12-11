@@ -26,8 +26,13 @@ func TestClient_CreateUpgrade(t *testing.T) {
 		require.NoError(t, err)
 		require.NotNil(t, accepted)
 		assert.Equal(t, wallet.WalletId, accepted.WalletId)
-		assert.Equal(t, apiClient.WalletStatusUpgrading, accepted.Status)
+		assert.Equal(t, apiClient.WalletActionOutcomePending, accepted.Outcome)
+		assert.Equal(t, "2025.09.0", accepted.ToVersion)
 		assert.NotEqual(t, uuid.Nil, accepted.UpgradeId)
+
+		upgrading, err := env.client.Get(context.Background(), wallet.WalletId)
+		require.NoError(t, err)
+		assert.Equal(t, apiClient.WalletStatusUpgrading, upgrading.Status)
 
 		pending, err := env.client.GetUpgrade(context.Background(), wallet.WalletId, accepted.UpgradeId)
 		require.NoError(t, err)
@@ -313,7 +318,7 @@ func TestClient_UpgradeWallet_Behaviour(t *testing.T) {
 		require.ErrorAs(t, err, &notSettled)
 		require.NotNil(t, notSettled.Accepted)
 		require.NotEqual(t, uuid.Nil, notSettled.Accepted.UpgradeId)
-		assert.Equal(t, apiClient.WalletStatusUpgrading, notSettled.Accepted.Status)
+		assert.Equal(t, apiClient.WalletActionOutcomePending, notSettled.Accepted.Outcome)
 
 		settled, err := env.client.AwaitUpgrade(ctx, wallet.WalletId, notSettled.Accepted.UpgradeId, 10*time.Millisecond, 5*time.Second)
 		require.NoError(t, err)
