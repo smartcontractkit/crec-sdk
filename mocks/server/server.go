@@ -1072,9 +1072,9 @@ func (s *MockServer) admitWalletUpgrade(walletID openapiTypes.UUID, request stds
 		}
 	case s.hasPendingAdminOperation(walletID):
 		return stdserver.WalletUpgrade{}, func(w http.ResponseWriter) {
-			// Courier rejects this with an uncoded 409: the code
-			// WALLET_UPGRADE_IN_PROGRESS names only an upgrade in flight.
-			writeConflictError(w, "an administrative operation of the wallet is in flight; wait for it to resolve before upgrading")
+			writeApplicationError(w, http.StatusConflict, stdserver.CONFLICT,
+				stdserver.ApplicationErrorCodeWalletAdminOperationInProgress,
+				"an administrative operation of the wallet is in flight; wait for it to resolve before upgrading")
 		}
 	}
 

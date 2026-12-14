@@ -309,6 +309,8 @@ func TestApierror_Conflict(t *testing.T) {
 	versionDeprecatedCode := apiClient.ApplicationErrorCodeWalletTypeVersionDeprecated
 	versionNotDeployedCode := apiClient.ApplicationErrorCodeWalletTypeVersionNotDeployed
 	capabilityNotSupportedCode := apiClient.ApplicationErrorCodeWalletCapabilityNotSupported
+	adminOpInProgressCode := apiClient.ApplicationErrorCodeWalletAdminOperationInProgress
+	resourceVersionCode := apiClient.ApplicationErrorCodeResourceVersionConflict
 	futureCode := apiClient.ApplicationErrorCode("SOME_FUTURE_CONFLICT")
 
 	tests := []struct {
@@ -334,6 +336,8 @@ func TestApierror_Conflict(t *testing.T) {
 		{name: "version deprecated", appErr: &apiClient.ApplicationError{Code: &versionDeprecatedCode}, wantErr: apierror.ErrWalletTypeVersionDeprecated},
 		{name: "version not deployed", appErr: &apiClient.ApplicationError{Code: &versionNotDeployedCode}, wantErr: apierror.ErrWalletTypeVersionNotDeployed},
 		{name: "capability not supported", appErr: &apiClient.ApplicationError{Code: &capabilityNotSupportedCode}, wantErr: apierror.ErrWalletCapabilityNotSupported},
+		{name: "admin operation in progress", appErr: &apiClient.ApplicationError{Code: &adminOpInProgressCode}, wantErr: apierror.ErrWalletAdminOperationInProgress},
+		{name: "resource version conflict", appErr: &apiClient.ApplicationError{Code: &resourceVersionCode}, wantErr: apierror.ErrResourceVersionConflict},
 		{name: "unknown future code degrades to nil", appErr: &apiClient.ApplicationError{Code: &futureCode}, wantErr: nil},
 	}
 

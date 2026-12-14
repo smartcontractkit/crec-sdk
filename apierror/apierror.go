@@ -61,9 +61,12 @@ var (
 	ErrWalletAlreadyArchived    = errors.New("wallet already archived")
 	ErrWalletNotReady           = errors.New("wallet not ready to accept operations")
 	ErrChainUnavailable         = errors.New("chain unavailable for wallet creation")
-	// ErrWalletUpgradeInProgress is returned when an upgrade or administrative
-	// operation is already in flight for the wallet.
+	// ErrWalletUpgradeInProgress is returned when an upgrade is already in
+	// flight for the wallet.
 	ErrWalletUpgradeInProgress = errors.New("wallet upgrade in progress")
+	// ErrWalletAdminOperationInProgress is returned when an administrative
+	// operation already in flight for the wallet blocks an upgrade.
+	ErrWalletAdminOperationInProgress = errors.New("wallet admin operation in progress")
 	// ErrWalletNotUpgradeable is returned when the wallet's recorded version
 	// cannot be upgraded through CREC.
 	ErrWalletNotUpgradeable = errors.New("wallet not upgradeable")
@@ -79,6 +82,9 @@ var (
 	// ErrWalletCapabilityNotSupported is returned when the wallet's recorded
 	// version does not publish the named capability.
 	ErrWalletCapabilityNotSupported = errors.New("wallet capability not supported")
+	// ErrResourceVersionConflict is returned when the resource was modified
+	// by another request after the caller last read it.
+	ErrResourceVersionConflict = errors.New("resource version conflict")
 )
 
 // Validation sentinels for HTTP 400 responses. The API disambiguates the cause
@@ -279,6 +285,8 @@ func Conflict(appErr *apiClient.ApplicationError) error {
 		return ErrChainUnavailable
 	case apiClient.ApplicationErrorCodeWalletUpgradeInProgress:
 		return ErrWalletUpgradeInProgress
+	case apiClient.ApplicationErrorCodeWalletAdminOperationInProgress:
+		return ErrWalletAdminOperationInProgress
 	case apiClient.ApplicationErrorCodeWalletNotUpgradeable:
 		return ErrWalletNotUpgradeable
 	case apiClient.ApplicationErrorCodeWalletUpgradeTargetAlreadyRecorded:
@@ -289,6 +297,8 @@ func Conflict(appErr *apiClient.ApplicationError) error {
 		return ErrWalletTypeVersionNotDeployed
 	case apiClient.ApplicationErrorCodeWalletCapabilityNotSupported:
 		return ErrWalletCapabilityNotSupported
+	case apiClient.ApplicationErrorCodeResourceVersionConflict:
+		return ErrResourceVersionConflict
 	default:
 		return nil
 	}

@@ -109,6 +109,26 @@ func TestClient_CreateUpgrade(t *testing.T) {
 		assert.ErrorIs(t, err, apierror.ErrWalletUpgradeInProgress)
 	})
 
+	t.Run("AdminOperationInProgress", func(t *testing.T) {
+		env := setupMockEnv(t)
+		wallet := env.createWallet(t)
+		upgradeToLatest(t, env, wallet)
+
+		descriptor := setSignerAllowedDescriptor(t, env.client)
+		arguments := map[string]any{
+			"signer":  "0x9f644089295bfa1402231508116aaac15c3d7c87",
+			"allowed": true,
+		}
+		adminInput := env.buildAdminOperationInput(t, wallet, descriptor, "setSignerAllowed", arguments, 302, 301)
+		_, err := env.client.CreateAdminOperation(context.Background(), wallet.WalletId, adminInput)
+		require.NoError(t, err)
+
+		upgrade := env.buildUpgradeInput(t, wallet, "2025.09.0", "0x9fe46736679d2d9a65f0992f2272de9f3c7fa6e0", 304, 303)
+		_, err = env.client.CreateUpgrade(context.Background(), wallet.WalletId, upgrade)
+		require.Error(t, err)
+		assert.ErrorIs(t, err, apierror.ErrWalletAdminOperationInProgress)
+	})
+
 	t.Run("PayloadMismatch", func(t *testing.T) {
 		env := setupMockEnv(t)
 		wallet := env.createWallet(t)
