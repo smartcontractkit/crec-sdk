@@ -244,3 +244,100 @@ func TestPack_AuthorizationIntegerRange(t *testing.T) {
 		})
 	}
 }
+
+// upgradeFragment is the published upgrade_function shape for the current
+// contracts.
+var upgradeFragment = map[string]any{
+	"type": "function",
+	"name": "upgradeToWithAuthorization",
+	"inputs": []any{
+		map[string]any{"name": "newImplementation", "type": "address"},
+		map[string]any{"name": "opId", "type": "uint256"},
+		map[string]any{"name": "deadline", "type": "uint256"},
+		map[string]any{"name": "signature", "type": "bytes"},
+	},
+	"outputs":         []any{},
+	"stateMutability": "nonpayable",
+}
+
+func TestPackUpgradeCall_MatchesPinnedUpgrade(t *testing.T) {
+	impl := common.HexToAddress("0xe4974c79c42dc628bbd0b055885c0cfe508c60b2")
+	opID := big.NewInt(1000001)
+	deadline := big.NewInt(4000000000)
+	sig := common.FromHex("0x0102030405")
+
+	got, err := PackUpgradeCall(upgradeFragment, impl, opID, deadline, sig)
+	require.NoError(t, err)
+	want, err := PackUpgradeToWithAuthorization(impl, opID, deadline, sig)
+	require.NoError(t, err)
+	assert.Equal(t, want, got)
+}
+
+func TestPackUpgradeCall_UsesPublishedFunction(t *testing.T) {
+	fragment := map[string]any{
+		"type": "function",
+		"name": "migrateWithAuthorization",
+		"inputs": []any{
+			map[string]any{"name": "target", "type": "address"},
+			map[string]any{"name": "nonce", "type": "uint256"},
+			map[string]any{"name": "expiry", "type": "uint256"},
+			map[string]any{"name": "sig", "type": "bytes"},
+		},
+		"outputs":         []any{},
+		"stateMutability": "nonpayable",
+	}
+	impl := common.HexToAddress("0xe4974c79c42dc628bbd0b055885c0cfe508c60b2")
+
+	packed, err := PackUpgradeCall(fragment, impl, big.NewInt(1), big.NewInt(2), []byte{0x03})
+	require.NoError(t, err)
+
+	selector := crypto.Keccak256([]byte("migrateWithAuthorization(address,uint256,uint256,bytes)"))[:4]
+	assert.Equal(t, selector, packed[:4])
+	assert.Equal(t, impl, common.BytesToAddress(packed[4+12:4+32]))
+}
+
+func TestPackUpgradeCall_Errors(t *testing.T) {
+	impl := common.HexToAddress("0xe4974c79c42dc628bbd0b055885c0cfe508c60b2")
+	withInputs := func(inputs ...any) map[string]any {
+		return map[string]any{
+			"type": "function", "name": "upgradeToWithAuthorization",
+			"inputs": inputs, "outputs": []any{}, "stateMutability": "nonpayable",
+		}
+	}
+	cases := map[string]struct {
+		fragment map[string]any
+		opID     *big.Int
+		want     error
+	}{
+		"NotAFunction": {
+			fragment: map[string]any{"type": "event", "name": "Upgraded", "inputs": []any{}},
+			opID:     big.NewInt(1),
+			want:     ErrInvalidABIFragment,
+		},
+		"MissingAuthorizationTail": {
+			fragment: withInputs(map[string]any{"name": "newImplementation", "type": "address"}),
+			opID:     big.NewInt(1),
+			want:     ErrInvalidABIFragment,
+		},
+		"WrongFirstInputType": {
+			fragment: withInputs(
+				map[string]any{"name": "newImplementation", "type": "bytes32"},
+				map[string]any{"name": "opId", "type": "uint256"},
+				map[string]any{"name": "deadline", "type": "uint256"},
+				map[string]any{"name": "signature", "type": "bytes"}),
+			opID: big.NewInt(1),
+			want: ErrInvalidABIFragment,
+		},
+		"NegativeOpID": {
+			fragment: upgradeFragment,
+			opID:     big.NewInt(-1),
+			want:     ErrInvalidAuthorization,
+		},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			_, err := PackUpgradeCall(tc.fragment, impl, tc.opID, big.NewInt(2), nil)
+			require.ErrorIs(t, err, tc.want)
+		})
+	}
+}

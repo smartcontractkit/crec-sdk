@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"math/big"
+	"strings"
 	"time"
 
 	"github.com/ethereum/go-ethereum/common"
@@ -49,6 +50,10 @@ var (
 	// different wallet type than the wallet.
 	ErrTargetTypeMismatch = fmt.Errorf("upgrade target belongs to a different wallet type: %w",
 		apierror.ErrWalletUpgradeTypeMismatch)
+	// ErrVersionNotUpgradeable is returned when the wallet's recorded version
+	// publishes no upgrade function in the catalog.
+	ErrVersionNotUpgradeable = fmt.Errorf("wallet's recorded version publishes no upgrade function: %w",
+		apierror.ErrWalletNotUpgradeable)
 )
 
 // UpgradeNotSettledError is returned by [Client.UpgradeWallet] when the
@@ -168,7 +173,8 @@ type AdminOptions struct {
 }
 
 // UpgradeWallet builds, signs, submits and awaits a wallet upgrade: it signs
-// the pinned upgrade authorization with the owner identity, relays it as a
+// the upgrade authorization the wallet's recorded version publishes as its
+// upgrade_function with the owner identity, relays it as a
 // signed self-call operation on the wallet, submits it, and polls until the
 // outcome is terminal. On a failed or expired outcome it returns the upgrade
 // alongside [ErrUpgradeFailed] (with the verbatim revert reason) or
@@ -214,11 +220,29 @@ func (c *Client) UpgradeWallet(
 			ErrTargetTypeMismatch, target.WalletType, wallet.WalletType)
 	}
 
+	// The wallet's recorded version publishes the function that upgrades a
+	// wallet off it; the courier decodes the calldata against that function.
+	if wallet.ImplementationVersion == nil || *wallet.ImplementationVersion == "" {
+		return nil, ErrNoVersionRecorded
+	}
+	current, err := c.GetTypeVersion(ctx, wallet.WalletType, *wallet.ImplementationVersion)
+	if err != nil {
+		return nil, err
+	}
+	if current.UpgradeFunction == nil {
+		return nil, fmt.Errorf("%w: version %s of %s",
+			ErrVersionNotUpgradeable, *wallet.ImplementationVersion, wallet.WalletType)
+	}
+	upgradeFunction := *current.UpgradeFunction
+	arguments, err := upgradeAuthorizationArguments(upgradeFunction.Eip712Type, target.ImplementationAddress)
+	if err != nil {
+		return nil, err
+	}
+
 	implementation := common.HexToAddress(target.ImplementationAddress)
-	authorization, operation, err := c.signRelay(ctx, wallet, eip712.UpgradeAuthorizationType,
-		map[string]any{"newImplementation": target.ImplementationAddress}, opts,
+	authorization, operation, err := c.signRelay(ctx, wallet, upgradeFunction.Eip712Type, arguments, opts,
 		func(opID, deadline *big.Int, sig []byte) ([]byte, error) {
-			return adminop.PackUpgradeToWithAuthorization(implementation, opID, deadline, sig)
+			return adminop.PackUpgradeCall(upgradeFunction.AbiFragment, implementation, opID, deadline, sig)
 		})
 	if err != nil {
 		return nil, err
@@ -377,6 +401,33 @@ func (o AdminOptions) validate() error {
 		return ErrDeadlineRequired
 	}
 	return nil
+}
+
+// upgradeAuthorizationArguments keys the implementation address under the one
+// argument field of the published upgrade struct, whatever the version named
+// it. The struct must carry exactly one address argument besides opId and
+// deadline.
+func upgradeAuthorizationArguments(eip712Type, implementationAddress string) (map[string]any, error) {
+	_, fields, err := eip712.ParseEIP712Type(eip712Type)
+	if err != nil {
+		return nil, err
+	}
+	arguments := map[string]any{}
+	for _, f := range fields {
+		if f.Name == "opId" || f.Name == "deadline" {
+			continue
+		}
+		if f.Type != "address" || len(arguments) > 0 {
+			return nil, fmt.Errorf("%w: upgrade struct %q must carry exactly one address argument",
+				eip712.ErrInvalidEIP712Type, eip712Type)
+		}
+		arguments[f.Name] = strings.ToLower(implementationAddress)
+	}
+	if len(arguments) == 0 {
+		return nil, fmt.Errorf("%w: upgrade struct %q carries no address argument",
+			eip712.ErrInvalidEIP712Type, eip712Type)
+	}
+	return arguments, nil
 }
 
 // relayWallet fetches the wallet an administrative submission relays through;

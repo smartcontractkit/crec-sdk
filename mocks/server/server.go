@@ -1090,7 +1090,7 @@ func (s *MockServer) admitWalletUpgrade(walletID openapiTypes.UUID, request stds
 		currentVersion = *wallet.ImplementationVersion
 	}
 	current := s.findTypeVersion(wallet.WalletType, currentVersion)
-	if current == nil || !current.IsUpgradeable {
+	if current == nil || !current.IsUpgradeable || current.UpgradeFunction == nil {
 		return stdserver.WalletUpgrade{}, func(w http.ResponseWriter) {
 			writeApplicationError(w, http.StatusConflict, stdserver.CONFLICT,
 				stdserver.ApplicationErrorCodeWalletNotUpgradeable,
@@ -1129,10 +1129,10 @@ func (s *MockServer) admitWalletUpgrade(walletID openapiTypes.UUID, request stds
 				"the wallet is already recorded on the target version")
 		}
 	}
-	// The calldata must be the canonical upgradeToWithAuthorization call to
-	// the catalog's implementation address, carrying the submitted
-	// authorization, byte for byte.
-	if msg := checkUpgradeCalldata(request, deployment.ImplementationAddress); msg != "" {
+	// The calldata must be the recorded version's published upgrade function
+	// called with the catalog's implementation address, carrying the
+	// submitted authorization, byte for byte.
+	if msg := checkUpgradeCalldata(*current.UpgradeFunction, request, deployment.ImplementationAddress); msg != "" {
 		return stdserver.WalletUpgrade{}, func(w http.ResponseWriter) {
 			writeApplicationError(w, http.StatusBadRequest, stdserver.VALIDATIONERROR,
 				stdserver.ApplicationErrorCodeWalletUpgradePayloadMismatch, msg)
@@ -1186,10 +1186,14 @@ func (s *MockServer) CreateWalletUpgrade(w http.ResponseWriter, r *http.Request,
 	_ = json.NewEncoder(w).Encode(upgrade)
 }
 
-// checkUpgradeCalldata re-packs the canonical upgradeToWithAuthorization call
-// from the submission and compares it against the operation's transaction
-// calldata, byte for byte. Returns the mismatch detail, or "".
-func checkUpgradeCalldata(request stdserver.CreateWalletUpgrade, implementationAddress string) string {
+// checkUpgradeCalldata re-packs the published upgrade function's call from the
+// submission and compares it against the operation's transaction calldata,
+// byte for byte. Returns the mismatch detail, or "".
+func checkUpgradeCalldata(
+	upgradeFunction stdserver.WalletUpgradeFunction,
+	request stdserver.CreateWalletUpgrade,
+	implementationAddress string,
+) string {
 	opID, ok := new(big.Int).SetString(request.Authorization.WalletOperationId, 10)
 	if !ok {
 		return "authorization wallet_operation_id must be a decimal integer"
@@ -1198,7 +1202,7 @@ func checkUpgradeCalldata(request stdserver.CreateWalletUpgrade, implementationA
 	if err != nil {
 		return "authorization signature is not hex"
 	}
-	want, err := adminop.PackUpgradeToWithAuthorization(
+	want, err := adminop.PackUpgradeCall(upgradeFunction.AbiFragment,
 		common.HexToAddress(implementationAddress),
 		opID, big.NewInt(request.Authorization.Deadline), signature)
 	if err != nil {
@@ -1209,7 +1213,7 @@ func checkUpgradeCalldata(request stdserver.CreateWalletUpgrade, implementationA
 		return "transaction data is not hex"
 	}
 	if !bytes.Equal(want, got) {
-		return "transaction is not a canonical upgradeToWithAuthorization call carrying the submitted authorization"
+		return "transaction is not the published upgrade function's call carrying the submitted authorization"
 	}
 	return ""
 }
@@ -1571,6 +1575,7 @@ func defaultWalletTypeCatalog() []stdserver.WalletTypeVersion {
 			WalletType:            wt,
 			ImplementationVersion: mockDefaultWalletTypeVersion,
 			IsUpgradeable:         true,
+			UpgradeFunction:       mockUpgradeFunction(),
 			Status:                stdserver.WalletTypeVersionStatusActive,
 			Capabilities:          []stdserver.WalletCapabilityDescriptor{},
 			Deployments:           deployments(mockDefaultImplementationAddress, true),
@@ -1580,6 +1585,7 @@ func defaultWalletTypeCatalog() []stdserver.WalletTypeVersion {
 			WalletType:            wt,
 			ImplementationVersion: mockNextWalletTypeVersion,
 			IsUpgradeable:         true,
+			UpgradeFunction:       mockUpgradeFunction(),
 			Status:                stdserver.WalletTypeVersionStatusActive,
 			Capabilities:          mockCapabilities(wt),
 			Deployments:           deployments(mockNextImplementationAddress, false),
@@ -1587,6 +1593,26 @@ func defaultWalletTypeCatalog() []stdserver.WalletTypeVersion {
 		})
 	}
 	return versions
+}
+
+// mockUpgradeFunction returns the upgrade function every seeded version
+// publishes, mirroring the contract's upgradeToWithAuthorization.
+func mockUpgradeFunction() *stdserver.WalletUpgradeFunction {
+	return &stdserver.WalletUpgradeFunction{
+		AbiFragment: map[string]any{
+			"type": "function",
+			"name": "upgradeToWithAuthorization",
+			"inputs": []map[string]any{
+				{"name": "newImplementation", "type": "address"},
+				{"name": "opId", "type": "uint256"},
+				{"name": "deadline", "type": "uint256"},
+				{"name": "signature", "type": "bytes"},
+			},
+			"outputs":         []map[string]any{},
+			"stateMutability": "nonpayable",
+		},
+		Eip712Type: "UpgradeAuthorization(address newImplementation,uint256 opId,uint256 deadline)",
+	}
 }
 
 // mockCapabilities returns the administrative capabilities a wallet type's

@@ -77,6 +77,54 @@ func PackUpgradeToWithAuthorization(
 	return packed, nil
 }
 
+// upgradeFunctionInputTypes is the input shape every published upgrade
+// function has: (address newImplementation, uint256 opId, uint256 deadline,
+// bytes signature), under whatever parameter names the version chose.
+var upgradeFunctionInputTypes = []string{"address", "uint256", "uint256", "bytes"}
+
+// PackUpgradeCall packs the upgrade call a wallet type version publishes as its
+// upgrade_function: abiFragment's function with newImplementation followed by
+// the authorization's opId, deadline and signature, selector included. The
+// fragment must take exactly (address, uint256, uint256, bytes).
+func PackUpgradeCall(
+	abiFragment map[string]any,
+	newImplementation common.Address,
+	opID, deadline *big.Int,
+	signature []byte,
+) ([]byte, error) {
+	method, err := parseCapabilityFragment(abiFragment)
+	if err != nil {
+		return nil, err
+	}
+	if !hasInputTypes(method, upgradeFunctionInputTypes) {
+		return nil, fmt.Errorf("%w: upgrade function %s must take (%s)",
+			ErrInvalidABIFragment, method.Name, strings.Join(upgradeFunctionInputTypes, ","))
+	}
+	if err = requireUint256(opID, "opId"); err != nil {
+		return nil, err
+	}
+	if err = requireUint256(deadline, "deadline"); err != nil {
+		return nil, err
+	}
+	packed, err := method.Inputs.Pack(newImplementation, opID, deadline, signature)
+	if err != nil {
+		return nil, fmt.Errorf("wallet upgrade: pack %s: %w", method.Name, err)
+	}
+	return append(append([]byte{}, method.ID...), packed...), nil
+}
+
+func hasInputTypes(method abi.Method, types []string) bool {
+	if len(method.Inputs) != len(types) {
+		return false
+	}
+	for i, in := range method.Inputs {
+		if in.Type.String() != types[i] {
+			return false
+		}
+	}
+	return true
+}
+
 // PackCapabilityCall packs the capability's call with the submission's
 // arguments followed by the authorization's opId, deadline and signature,
 // selector included. The abiFragment is the full ABI function object the
