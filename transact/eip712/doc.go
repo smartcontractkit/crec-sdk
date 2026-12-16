@@ -30,8 +30,9 @@
 // owner's EIP-712 signature over a capability's pinned struct, bound to the
 // wallet's own CLLSmartAccount domain. [Handler.SignAdminAuthorization] builds
 // and signs that struct from its pinned type string — the catalog's
-// eip712_type for administrative capabilities, [UpgradeAuthorizationType] for
-// upgrades:
+// eip712_type for administrative capabilities, and upgrade_function.eip712_type
+// of the wallet's recorded version for upgrades ([UpgradeAuthorizationType] for
+// the current contracts):
 //
 //	auth := &eip712.AdminAuthorization{
 //	    EIP712Type: eip712.UpgradeAuthorizationType,

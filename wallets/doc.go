@@ -121,8 +121,9 @@
 //
 // # Upgrading Wallets
 //
-// An upgrade is authorized by the wallet owner's signature over the pinned
-// UpgradeAuthorization EIP-712 struct and relayed by CREC. The two-step shape
+// An upgrade is authorized by the wallet owner's signature over the upgrade
+// EIP-712 struct the wallet's recorded version publishes as its
+// upgrade_function, and relayed by CREC. The two-step shape
 // keeps what the owner inspects — the version label beside the resolved
 // implementation address — exactly what they sign:
 //

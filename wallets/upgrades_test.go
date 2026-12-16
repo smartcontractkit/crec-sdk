@@ -315,6 +315,26 @@ func TestClient_ResolveUpgradeTarget_And_UpgradeWallet(t *testing.T) {
 		})
 		require.ErrorIs(t, err, ErrDeadlineRequired)
 	})
+
+	t.Run("NoVersionRecorded", func(t *testing.T) {
+		env := setupMockEnv(t)
+		// The mock records no default version on a chain it deploys nothing to.
+		other, err := env.client.Create(context.Background(), CreateInput{
+			Name:               "no-version-" + uuid8(),
+			ChainSelector:      "1338",
+			WalletOwnerAddress: env.address.Hex(),
+			WalletType:         apiClient.WalletTypeECDSA,
+			Configuration:      apiClient.WalletConfiguration{},
+		})
+		require.NoError(t, err)
+
+		_, err = env.client.UpgradeWallet(context.Background(), other.WalletId, &UpgradeTarget{
+			WalletType:            apiClient.WalletTypeECDSA,
+			Version:               "2025.09.0",
+			ImplementationAddress: "0x9fe46736679d2d9a65f0992f2272de9f3c7fa6e0",
+		}, AdminOptions{OwnerSigner: env.signer, Deadline: time.Now().Add(time.Hour)})
+		require.ErrorIs(t, err, ErrNoVersionRecorded)
+	})
 }
 
 func TestClient_UpgradeWallet_Behaviour(t *testing.T) {

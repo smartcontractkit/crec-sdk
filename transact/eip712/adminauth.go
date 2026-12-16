@@ -43,10 +43,10 @@ var (
 	ErrComputeAuthorizationHash = errors.New("failed to compute authorization hash")
 )
 
-// UpgradeAuthorizationType is the pinned EIP-712 type string the wallet
-// contracts verify for upgrade authorizations. Unlike non-upgrade capabilities
-// it is not published in the wallet type version catalog: it is fixed by the
-// contract's AdminOperationLib and must never drift from it.
+// UpgradeAuthorizationType is the EIP-712 type string the current wallet
+// contracts verify for upgrade authorizations, as fixed by their
+// AdminOperationLib. The catalog publishes each version's own type as
+// upgrade_function.eip712_type; sign against that rather than this constant.
 const UpgradeAuthorizationType = "UpgradeAuthorization(address newImplementation,uint256 opId,uint256 deadline)"
 
 // Reserved struct field names every capability's pinned type ends in. The

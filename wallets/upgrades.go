@@ -39,12 +39,14 @@ var (
 // wallet upgrade. Build it with the transact/eip712 and transact/adminop
 // helpers, or with [Client.UpgradeWallet] which composes them.
 //   - TargetVersion: The published version label the wallet upgrades to.
-//   - Authorization: The owner's signature over the pinned upgrade EIP-712
-//     struct (see eip712.UpgradeAuthorizationType). The implementation address
-//     it commits to travels only in the packed calldata; the server checks it
-//     against the catalog's address for TargetVersion.
+//   - Authorization: The owner's signature over the upgrade EIP-712 struct the
+//     wallet's recorded version publishes as upgrade_function.eip712_type. The
+//     implementation address it commits to travels only in the packed
+//     calldata; the server checks it against the catalog's address for
+//     TargetVersion.
 //   - Operation: The relaying operation: exactly one zero-value self-call on
-//     the wallet whose calldata is the packed upgradeToWithAuthorization call.
+//     the wallet whose calldata is the recorded version's published upgrade
+//     function call (see adminop.PackUpgradeCall).
 type CreateUpgradeInput struct {
 	TargetVersion string
 	Authorization apiClient.AdminAuthorization

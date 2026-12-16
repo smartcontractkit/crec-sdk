@@ -12,8 +12,38 @@ import (
 
 	apiClient "github.com/smartcontractkit/crec-api-go/client"
 
+	"github.com/smartcontractkit/crec-sdk/transact/eip712"
 	"github.com/smartcontractkit/crec-sdk/transact/signer"
 )
+
+func TestUpgradeAuthorizationArguments(t *testing.T) {
+	const impl = "0x9FE46736679d2D9a65F0992F2272dE9f3c7fa6e0"
+
+	t.Run("KeysAddressUnderPublishedFieldName", func(t *testing.T) {
+		args, err := upgradeAuthorizationArguments(
+			"MigrateAuthorization(address target,uint256 opId,uint256 deadline)", impl)
+		require.NoError(t, err)
+		assert.Equal(t, map[string]any{"target": "0x9fe46736679d2d9a65f0992f2272de9f3c7fa6e0"}, args)
+	})
+
+	t.Run("PinnedUpgradeType", func(t *testing.T) {
+		args, err := upgradeAuthorizationArguments(eip712.UpgradeAuthorizationType, impl)
+		require.NoError(t, err)
+		assert.Contains(t, args, "newImplementation")
+	})
+
+	for name, typeString := range map[string]string{
+		"Unparseable":         "not a type",
+		"NoArgument":          "UpgradeAuthorization(uint256 opId,uint256 deadline)",
+		"NonAddressArgument":  "UpgradeAuthorization(bytes32 newImplementation,uint256 opId,uint256 deadline)",
+		"TwoAddressArguments": "UpgradeAuthorization(address a,address b,uint256 opId,uint256 deadline)",
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, err := upgradeAuthorizationArguments(typeString, impl)
+			require.ErrorIs(t, err, eip712.ErrInvalidEIP712Type)
+		})
+	}
+}
 
 var (
 	errTestFailed  = errors.New("test: failed")

@@ -52,9 +52,10 @@ var upgradeABI = sync.OnceValues(func() (abi.ABI, error) {
 	return abi.JSON(strings.NewReader(upgradeToWithAuthorizationABI))
 })
 
-// PackUpgradeToWithAuthorization packs the canonical
+// PackUpgradeToWithAuthorization packs the current contracts'
 // upgradeToWithAuthorization(newImplementation, opId, deadline, signature)
-// calldata, selector included.
+// calldata, selector included. The courier decodes against the wallet's
+// recorded version's upgrade_function; prefer [PackUpgradeCall] with it.
 func PackUpgradeToWithAuthorization(
 	newImplementation common.Address,
 	opID, deadline *big.Int,
