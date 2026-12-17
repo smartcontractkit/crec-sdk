@@ -87,27 +87,12 @@ func (h *Handler) HashOperation(op *types.Operation, chainSelector string) (comm
 		return common.Hash{}, ErrOperationRequired
 	}
 
-	if chainSelector == "" || chainSelector == "0" {
-		return common.Hash{}, ErrParseChainSelector
+	chainID, err := GetChainIDFromSelector(chainSelector)
+	if err != nil {
+		return common.Hash{}, err
 	}
 
-	chainSelectorUint, err := strconv.ParseUint(chainSelector, 10, 64)
-	if err != nil {
-		return common.Hash{}, fmt.Errorf("%w: %w", ErrParseChainSelector, err)
-	}
-	chainFamily, err := chainselectors.GetSelectorFamily(chainSelectorUint)
-	if err != nil {
-		return common.Hash{}, fmt.Errorf("%w: %w", ErrGetChainFamily, err)
-	}
-	if chainFamily != chainselectors.FamilyEVM {
-		return common.Hash{}, fmt.Errorf("%w: %s", ErrUnsupportedChainFamily, chainFamily)
-	}
-	chainID, err := chainselectors.GetChainIDFromSelector(chainSelectorUint)
-	if err != nil {
-		return common.Hash{}, fmt.Errorf("%w: %w", ErrGetChainID, err)
-	}
-
-	typedData, err := op.TypedData(chainID)
+	typedData, err := op.TypedData(chainID.String())
 	if err != nil {
 		return common.Hash{}, fmt.Errorf("%w: %w", ErrCreateTypedData, err)
 	}
@@ -191,27 +176,15 @@ func (h *Handler) SignOperationHash(
 }
 
 func (h *Handler) buildSignerTypedData(op *types.Operation, chainSelector string) (*signer.TypedData, error) {
-	chainSelectorUint, err := strconv.ParseUint(chainSelector, 10, 64)
+	chainID, err := GetChainIDFromSelector(chainSelector)
 	if err != nil {
-		return nil, fmt.Errorf("%w: %w", ErrParseChainSelector, err)
+		return nil, err
 	}
-	chainFamily, err := chainselectors.GetSelectorFamily(chainSelectorUint)
-	if err != nil {
-		return nil, fmt.Errorf("%w: %w", ErrGetChainFamily, err)
-	}
-	if chainFamily != chainselectors.FamilyEVM {
-		return nil, fmt.Errorf("%w: %s", ErrUnsupportedChainFamily, chainFamily)
-	}
-	chainIDStr, err := chainselectors.GetChainIDFromSelector(chainSelectorUint)
-	if err != nil {
-		return nil, fmt.Errorf("%w: %w", ErrGetChainID, err)
-	}
-	chainIDInt, err := strconv.ParseInt(chainIDStr, 10, 64)
-	if err != nil {
-		return nil, fmt.Errorf("%w: %s", ErrInvalidChainIDString, chainIDStr)
+	if !chainID.IsInt64() {
+		return nil, fmt.Errorf("%w: %s", ErrInvalidChainIDString, chainID.String())
 	}
 
-	domain := types.SmartAccountEIP712Domain(chainIDInt, op.Account)
+	domain := types.SmartAccountEIP712Domain(chainID.Int64(), op.Account)
 
 	message, err := op.EIP712Message()
 	if err != nil {
