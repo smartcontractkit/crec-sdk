@@ -1056,7 +1056,7 @@ func TestClient_Archive(t *testing.T) {
 			err = json.Unmarshal(body, &updateReq)
 			assert.NoError(t, err)
 			assert.NotNil(t, updateReq.Status)
-			assert.Equal(t, apiClient.WalletStatusArchived, *updateReq.Status)
+			assert.Equal(t, apiClient.UpdateWalletStatusArchived, *updateReq.Status)
 
 			w.Header().Set("Content-Type", "application/json")
 			w.WriteHeader(http.StatusOK)

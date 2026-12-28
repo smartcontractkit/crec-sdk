@@ -76,10 +76,7 @@ func TestMockServer_Health_Events_Listeners_Wallets(t *testing.T) {
 
 	// Test updating wallet name
 	updatedName := "Updated Wallet Name"
-	updateRequest := apiClient.UpdateWallet{
-		Name: &updatedName,
-	}
-	updateResp, err := c.UpdateWalletWithResponse(context.Background(), wallet.JSON201.WalletId, updateRequest)
+	updateResp, err := c.UpdateWalletWithResponse(context.Background(), wallet.JSON201.WalletId, apiClient.UpdateWallet{Name: &updatedName})
 	if err != nil {
 		t.Fatalf("PatchWalletsWalletId: %v", err)
 	}
